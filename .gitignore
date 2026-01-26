@@ -1,0 +1,18 @@
+# Python 垃圾文件
+__pycache__/
+*.pyc
+.venv/
+venv/
+.idea/
+
+# 前端 垃圾文件
+node_modules/
+dist/
+.DS_Store
+
+# 数据库 (如果是本地测试用的 sqlite，一般不上传；MySQL配置也不要上传)
+instance/
+.env
+
+# 上传的临时文件 (视情况而定，一般不传测试图片)
+app/static/uploads/
