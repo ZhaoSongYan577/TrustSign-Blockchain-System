@@ -4,7 +4,6 @@ import HomeView from '../views/HomeView.vue'
 import ContractEditor from '../views/ContractEditor.vue'
 import ProfileView from '../views/ProfileView.vue'
 import ContractDetail from '../views/ContractDetail.vue'
-// 👇 引入新写的协同页面
 import SocialView from '../views/SocialView.vue'
 
 const router = createRouter({
@@ -21,6 +20,16 @@ const router = createRouter({
       component: HomeView
     },
     {
+      path: '/admin',
+      name: 'admin',
+      component: () => import('../views/AdminDashboard.vue')
+    },
+    {
+      path: '/verify',
+      name: 'verify',
+      component: () => import('../views/VerifyView.vue')
+    },
+    {
       path: '/contracts/create',
       name: 'create-contract',
       component: ContractEditor
@@ -35,7 +44,6 @@ const router = createRouter({
       name: 'contract-detail',
       component: ContractDetail
     },
-    // 👇 新增：协同工作台路由
     {
       path: '/collaboration',
       name: 'collaboration',

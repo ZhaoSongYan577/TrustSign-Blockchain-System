@@ -2,251 +2,213 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft, Search, Document, UploadFilled, CircleCheck, UserFilled } from '@element-plus/icons-vue'
+import { ArrowLeft, Search, UserFilled, Close } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const route = useRoute()
-const isLoading = ref(false)
-const contractId = ref(null)
-const currentUser = ref({})
 
-const partnerQuery = ref('')
-const searchResult = ref(null)
-const isSearching = ref(false)
+// 🔒 物理隔离：我的信息 vs 对方信息
+const myInfo = ref({})
+const targetPartner = ref(null)
+
+const isLoading = ref(false)
+const searchInput = ref('')
+const isEditMode = ref(false)
+const contractId = ref(null)
 
 const form = reactive({
   title: '',
   content: '',
-  partner_id: null,
-  files: []
+  partner_id: null
 })
 
-const toolbarOptions = [
-  [{ 'header': [1, 2, 3, false] }],
-  ['bold', 'italic', 'underline', 'strike'],
-  [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-  [{ 'align': [] }, { 'color': [] }, { 'background': [] }],
-  ['clean']
-]
+onMounted(async () => {
+  // 1. 严格加载“我”的信息
+  const cached = localStorage.getItem('user')
+  if (cached) {
+    myInfo.value = JSON.parse(cached)
+  } else {
+    router.push('/')
+    return
+  }
 
-onMounted(() => {
-  const userData = localStorage.getItem('user')
-  if (userData) currentUser.value = JSON.parse(userData)
+  // 2. 检查是“新建”还是“修改”
   if (route.query.id) {
+    isEditMode.value = true
     contractId.value = route.query.id
-    loadContract(route.query.id)
+    await loadContractData(route.query.id)
+  }
+
+  // 3. 检查是否有预设伙伴（从社交跳转）
+  if (route.query.partner_id) {
+    // 模拟搜索流程自动绑定
+    autoBindPartner(route.query.partner_id)
   }
 })
 
-const handleSearchPartner = async () => {
-  if (!partnerQuery.value) return
-  isSearching.value = true
-  searchResult.value = null
-  try {
-    const res = await fetch('/api/auth/search_user', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: partnerQuery.value })
-    })
-    const data = await res.json()
-    if (res.ok) {
-      if (data.id === currentUser.value.user_id) ElMessage.warning('不能和自己签署')
-      else searchResult.value = data
-    } else ElMessage.error(data.error)
-  } catch (e) { ElMessage.error('搜索失败') }
-  finally { isSearching.value = false }
+// 辅助：通过ID自动加载伙伴信息
+const autoBindPartner = async (pid) => {
+  // 这里简化处理，直接赋值ID，如果需要显示名字最好调一次API，但为了快先这样
+  form.partner_id = parseInt(pid)
+  targetPartner.value = { name: '已指定合作伙伴 (ID:' + pid + ')', id: pid }
 }
 
-const confirmPartner = () => {
-  if (searchResult.value) {
-    form.partner_id = searchResult.value.id
-    ElMessage.success(`已指定签署方: ${searchResult.value.company_name}`)
-  }
-}
-
-const loadContract = async (id) => {
+// 加载旧数据
+const loadContractData = async (id) => {
   try {
     const res = await fetch(`/api/contracts/${id}`)
     const data = await res.json()
     form.title = data.title
     form.content = data.content
     form.partner_id = data.partner_id
-    form.files = data.files || []
-    if (form.partner_id) {
-       // 简单回显，实际应调接口查名字
-       searchResult.value = { id: form.partner_id, company_name: '已指定的合作伙伴' }
+
+    if (data.partner_id) {
+        targetPartner.value = { name: '已绑定签署方 (ID:'+data.partner_id+')', id: data.partner_id }
     }
-  } catch (error) { ElMessage.error('加载失败') }
+  } catch (e) {
+    ElMessage.error('加载失败')
+  }
 }
 
-const handleSave = async () => {
-  if (!form.title || !form.content) return ElMessage.warning('标题和正文不能为空')
-  if (!form.partner_id) return ElMessage.warning('请先指定签署方')
-
-  isLoading.value = true
+// 🔍 搜索逻辑：搜索成功直接绑定！
+const performSearch = async () => {
+  if (!searchInput.value) return
   try {
-    const res = await fetch('/api/contracts/create', {
+    const res = await fetch('/api/social/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        user_id: currentUser.value.user_id,
-        title: form.title,
-        content: form.content,
-        partner_id: form.partner_id
+        query: searchInput.value,
+        user_id: myInfo.value.user_id
       })
     })
     const data = await res.json()
     if (res.ok) {
-      ElMessage.success('合同已保存')
-      contractId.value = data.contract_id
-      // 保存成功后跳转到详情页去发起
-      setTimeout(() => {
-         router.push(`/contracts/detail/${data.contract_id}`)
-      }, 1000)
-    } else throw new Error('保存失败')
-  } catch (error) { ElMessage.error(error.message) }
-  finally { isLoading.value = false }
+      // ✅ 修复点：搜到人直接绑定，不需要再点确认
+      targetPartner.value = {
+        id: data.id,
+        name: data.company_name || data.username,
+        pid: data.public_id
+      }
+      form.partner_id = data.id // 🔥 关键：自动填入表单
+      ElMessage.success('已绑定合作方：' + targetPartner.value.name)
+    } else {
+      ElMessage.error(data.error || '未找到该用户')
+      clearPartner()
+    }
+  } catch (e) {
+    ElMessage.error('搜索错误')
+  }
 }
 
-const handleUploadSuccess = () => {
-  ElMessage.success('附件上传成功')
-  loadContract(contractId.value)
+const clearPartner = () => {
+  targetPartner.value = null
+  form.partner_id = null
+  searchInput.value = ''
+}
+
+const handleSave = async () => {
+  if (!form.title) return ElMessage.warning('请输入合同标题')
+  if (!form.content) return ElMessage.warning('请输入合同条款')
+
+  // 如果用户在搜索框输了字但没点查找，提醒他
+  if (!form.partner_id && searchInput.value) {
+    return ElMessage.warning('您输入了商户号但未点击“查找”绑定，请先查找')
+  }
+
+  isLoading.value = true
+  const endpoint = isEditMode.value ? '/api/contracts/update' : '/api/contracts/create'
+
+  const payload = {
+    user_id: myInfo.value.user_id,
+    contract_id: contractId.value,
+    title: form.title,
+    content: form.content,
+    partner_id: form.partner_id // 确保这里有值
+  }
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    })
+    const data = await res.json()
+
+    if (res.ok) {
+      ElMessage.success('保存成功')
+      const targetId = isEditMode.value ? contractId.value : data.contract_id
+      router.push(`/contracts/detail/${targetId}`)
+    } else {
+      ElMessage.error(data.error || '保存失败')
+    }
+  } catch(e) {
+    ElMessage.error('网络错误')
+  } finally {
+    isLoading.value = false
+  }
 }
 </script>
 
 <template>
-  <div class="editor-layout">
-    <div class="nav-header">
-      <el-button link :icon="ArrowLeft" @click="router.back()">返回工作台</el-button>
-      <span class="page-title">{{ contractId ? '编辑合同' : '起草新合同' }}</span>
-      <div style="width: 80px"></div> </div>
+  <div class="page">
+    <div class="header">
+      <el-button link :icon="ArrowLeft" @click="router.back()">返回</el-button>
+      <h3>{{ isEditMode ? '修改合同' : '起草合同' }}</h3>
+      <el-tag type="info">操作员: {{ myInfo.username }}</el-tag>
+    </div>
 
-    <div class="content-body">
-      <el-card shadow="never" class="info-card">
-        <el-form label-position="top">
-          <el-row :gutter="20">
-            <el-col :span="12">
-              <el-form-item label="合同标题">
-                <el-input v-model="form.title" placeholder="例如：2026年度战略合作框架协议" size="large" />
-              </el-form-item>
-            </el-col>
-            <el-col :span="12">
-              <el-form-item label="指定签署方 (乙方)">
-                <div v-if="!form.partner_id" class="partner-search">
-                  <el-input
-                    v-model="partnerQuery"
-                    placeholder="请输入对方商户号 (例如: TS-xxxx)"
-                    size="large"
-                    @keyup.enter="handleSearchPartner"
-                  >
-                    <template #append>
-                      <el-button :icon="Search" :loading="isSearching" @click="handleSearchPartner">查找</el-button>
-                    </template>
-                  </el-input>
+    <div class="container">
+      <el-form label-position="top">
+        <el-form-item label="合同标题">
+          <el-input v-model="form.title" size="large" placeholder="请输入合同名称" />
+        </el-form-item>
 
-                  <transition name="el-fade-in">
-                    <div v-if="searchResult" class="search-result-pop">
-                      <div class="company-info">
-                        <el-avatar :icon="UserFilled" class="company-avatar" />
-                        <div>
-                          <div class="c-name">{{ searchResult.company_name }}</div>
-                          <div class="c-id">ID: {{ searchResult.public_id }}</div>
-                        </div>
-                      </div>
-                      <el-button type="primary" size="small" @click="confirmPartner">确认指定</el-button>
-                    </div>
-                  </transition>
-                </div>
+        <el-form-item label="签署方 (乙方)">
+          <div class="partner-box">
+             <div v-if="!targetPartner" style="display:flex; gap:10px; width:100%">
+               <el-input
+                 v-model="searchInput"
+                 placeholder="请输入对方商户号 (例如 TS-FBCBAF39)"
+                 @keyup.enter="performSearch"
+               />
+               <el-button @click="performSearch" :icon="Search" type="primary" plain>查找并绑定</el-button>
+             </div>
 
-                <div v-else class="partner-selected">
-                  <el-alert
-                    type="success"
-                    :closable="!contractId"
-                    @close="form.partner_id = null; searchResult = null"
-                  >
-                    <template #title>
-                      <div style="display: flex; align-items: center; font-weight: bold; font-size: 14px">
-                        <el-icon class="el-icon--left"><CircleCheck /></el-icon>
-                        已指定: {{ searchResult?.company_name || '合作伙伴' }}
-                      </div>
-                    </template>
-                  </el-alert>
-                </div>
-              </el-form-item>
-            </el-col>
-          </el-row>
-        </el-form>
-      </el-card>
+             <div v-else class="selected-partner">
+               <div class="p-info">
+                 <el-icon><UserFilled /></el-icon>
+                 <span class="p-name">{{ targetPartner.name }}</span>
+                 <el-tag size="small" type="success">已绑定</el-tag>
+               </div>
+               <el-button type="danger" link :icon="Close" @click="clearPartner">更换</el-button>
+             </div>
+          </div>
+          <div class="tip-text">提示：不指定签署方则该合同仅自己可见（草稿）。</div>
+        </el-form-item>
 
-      <el-card shadow="never" class="editor-card" :body-style="{ padding: '0', height: '100%' }">
-        <QuillEditor
-          v-model:content="form.content"
-          contentType="html"
-          theme="snow"
-          :toolbar="toolbarOptions"
-          placeholder="请在此处输入合同正文条款..."
-          class="custom-quill"
-        />
-      </el-card>
+        <el-form-item label="正文条款">
+          <div style="height: 400px; border:1px solid #ccc; background: white;">
+             <QuillEditor v-model:content="form.content" contentType="html" theme="snow" />
+          </div>
+        </el-form-item>
+      </el-form>
 
-      <el-card shadow="never" class="bottom-card">
-        <div class="attachments-area">
-           <div class="section-title"><el-icon><Document /></el-icon> 合同附件</div>
-
-           <div v-if="contractId" class="upload-box">
-              <el-upload
-                action="/api/contracts/upload_attachment"
-                :data="{ contract_id: contractId }"
-                :on-success="handleUploadSuccess"
-                :show-file-list="false"
-              >
-                <el-button size="small" :icon="UploadFilled">上传附件</el-button>
-              </el-upload>
-              <div class="file-tags">
-                <el-tag v-for="file in form.files" :key="file.id" type="info" class="file-tag">
-                  {{ file.name }} ({{ (file.size/1024).toFixed(0) }}KB)
-                </el-tag>
-              </div>
-           </div>
-           <div v-else class="upload-tip">请先保存合同正文，再上传附件。</div>
-        </div>
-
-        <div class="action-buttons">
-          <el-button size="large">取消</el-button>
-          <el-button type="primary" size="large" :loading="isLoading" @click="handleSave">
-            {{ contractId ? '保存修改' : '保存并去发起' }}
-          </el-button>
-        </div>
-      </el-card>
+      <div class="actions">
+         <el-button size="large" @click="router.back()">取消</el-button>
+         <el-button type="primary" size="large" :loading="isLoading" @click="handleSave">保存并发送</el-button>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.editor-layout { height: 100vh; display: flex; flex-direction: column; background: #f5f7fa; }
-.nav-header { height: 50px; background: white; border-bottom: 1px solid #eee; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; flex-shrink: 0; }
-.page-title { font-weight: 600; font-size: 16px; }
-
-.content-body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 15px; max-width: 1200px; margin: 0 auto; width: 100%; }
-
-.info-card { border-radius: 8px; }
-.partner-search { position: relative; }
-.search-result-pop { position: absolute; top: 45px; left: 0; right: 0; background: white; border: 1px solid #dcdfe6; box-shadow: 0 4px 12px rgba(0,0,0,0.1); border-radius: 4px; padding: 12px; display: flex; justify-content: space-between; align-items: center; z-index: 10; }
-.company-info { display: flex; align-items: center; gap: 10px; }
-.company-avatar { background: #409EFF; }
-.c-name { font-weight: bold; }
-.c-id { font-size: 12px; color: #999; }
-
-.editor-card { flex: 1; min-height: 500px; display: flex; flex-direction: column; border-radius: 8px; overflow: hidden; }
-:deep(.ql-toolbar) { border: none; border-bottom: 1px solid #eee; background: #fafafa; padding: 12px; }
-:deep(.ql-container) { border: none; flex: 1; overflow-y: auto; font-size: 16px; font-family: 'Songti SC', serif; }
-:deep(.ql-editor) { padding: 30px 40px; }
-
-.bottom-card { border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
-.attachments-area { flex: 1; }
-.section-title { font-weight: bold; margin-bottom: 10px; display: flex; align-items: center; gap: 5px; }
-.upload-box { display: flex; align-items: center; gap: 15px; }
-.file-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.upload-tip { color: #999; font-size: 13px; }
-.action-buttons { display: flex; gap: 15px; }
+.page { background: #f5f7fa; min-height: 100vh; padding: 20px; }
+.header { background: white; padding: 15px 20px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.container { background: white; padding: 30px; border-radius: 8px; max-width: 900px; margin: 0 auto; }
+.partner-box { background: #f0f9eb; padding: 15px; border-radius: 4px; border: 1px dashed #67C23A; }
+.selected-partner { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.p-info { display: flex; align-items: center; gap: 10px; font-weight: bold; color: #67C23A; }
+.actions { margin-top: 30px; display: flex; justify-content: flex-end; gap: 15px; }
+.tip-text { font-size: 12px; color: #909399; margin-top: 5px; }
 </style>

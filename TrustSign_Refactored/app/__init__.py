@@ -36,6 +36,9 @@ def create_app(config_name='default'):
     from .routes.social import social as social_blueprint
     app.register_blueprint(social_blueprint, url_prefix='/api/social')
 
+    # ... 其他蓝图注册 ...
+    from .routes.admin import admin as admin_blueprint
+    app.register_blueprint(admin_blueprint, url_prefix='/api/admin')
     # ----------------------------------------------------
     # 数据库自动创建逻辑
     # ----------------------------------------------------

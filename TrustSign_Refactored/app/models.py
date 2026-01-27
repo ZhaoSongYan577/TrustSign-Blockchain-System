@@ -4,19 +4,18 @@ import enum
 from . import db
 
 
+# --- 状态枚举 ---
 class ContractStatus(enum.Enum):
     DRAFT = "draft"
     PENDING = "pending"
     SIGNED = "signed"
     ON_CHAIN = "on_chain"
+    FULFILLED = "fulfilled"
+    TERMINATED = "terminated"
+    REVOKED = "revoked"
 
 
-class FriendshipStatus(enum.Enum):
-    PENDING = "pending"
-    ACCEPTED = "accepted"
-    REJECTED = "rejected"
-
-
+# --- 用户模型 ---
 class User(db.Model):
     __tablename__ = 'users'
     id = db.Column(db.Integer, primary_key=True)
@@ -25,19 +24,20 @@ class User(db.Model):
     password = db.Column(db.String(128), nullable=False)
     wallet_address = db.Column(db.String(42), unique=True, nullable=False)
     company_name = db.Column(db.String(128))
+    is_admin = db.Column(db.Boolean, default=False)
 
     contracts_created = db.relationship('Contract', backref='owner', foreign_keys='Contract.user_id', lazy='dynamic')
     contracts_received = db.relationship('Contract', backref='partner', foreign_keys='Contract.partner_id',
                                          lazy='dynamic')
 
 
-# 👇 新增：商业伙伴关系表
+# --- 社交好友关系 ---
 class Friendship(db.Model):
     __tablename__ = 'friendships'
     id = db.Column(db.Integer, primary_key=True)
     requester_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     receiver_id = db.Column(db.Integer, db.ForeignKey('users.id'))
-    status = db.Column(db.Enum(FriendshipStatus), default=FriendshipStatus.PENDING)
+    status = db.Column(db.String(20), default='pending')
     greeting = db.Column(db.String(256))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -45,33 +45,56 @@ class Friendship(db.Model):
     receiver = db.relationship('User', foreign_keys=[receiver_id])
 
 
-# 👇 新增：协同聊天记录表
+# --- 私信/通知 (已修复) ---
 class DirectMessage(db.Model):
     __tablename__ = 'direct_messages'
     id = db.Column(db.Integer, primary_key=True)
     content = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    # 🔥 之前报错是因为少写了下面这行 receiver_id
     sender_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     receiver_id = db.Column(db.Integer, db.ForeignKey('users.id'))
 
+    sender = db.relationship('User', foreign_keys=[sender_id])
+    receiver = db.relationship('User', foreign_keys=[receiver_id])
 
+
+# --- 合同模型 ---
 class Contract(db.Model):
     __tablename__ = 'contracts'
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(128), nullable=False)
     plain_content = db.Column(db.Text, nullable=False)
     content_hash = db.Column(db.String(64))
-    signature = db.Column(db.Text)
+
+    # 双向确认状态
+    party_a_confirmed = db.Column(db.Boolean, default=False)
+    party_b_confirmed = db.Column(db.Boolean, default=False)
+
+    # 签名数据
+    party_a_sign = db.Column(db.Text)
+    party_a_sign_time = db.Column(db.DateTime)
+    party_b_sign = db.Column(db.Text)
+    party_b_sign_time = db.Column(db.DateTime)
+
+    pdf_path = db.Column(db.String(256))
     tx_hash = db.Column(db.String(66))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     status = db.Column(db.Enum(ContractStatus), default=ContractStatus.DRAFT)
+
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     partner_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+
+    proof_file = db.Column(db.String(256))
+    termination_reason = db.Column(db.Text)
+
     attachments = db.relationship('Attachment', backref='contract', lazy='dynamic')
-    # 关联消息
     messages = db.relationship('ContractMessage', backref='contract', lazy='dynamic')
+    logs = db.relationship('ActivityLog', backref='contract', lazy='dynamic')
 
 
+# --- 附件 ---
 class Attachment(db.Model):
     __tablename__ = 'attachments'
     id = db.Column(db.Integer, primary_key=True)
@@ -82,6 +105,7 @@ class Attachment(db.Model):
     contract_id = db.Column(db.Integer, db.ForeignKey('contracts.id'))
 
 
+# --- 合同留言 ---
 class ContractMessage(db.Model):
     __tablename__ = 'contract_messages'
     id = db.Column(db.Integer, primary_key=True)
@@ -90,3 +114,17 @@ class ContractMessage(db.Model):
     sender_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     sender = db.relationship('User')
     contract_id = db.Column(db.Integer, db.ForeignKey('contracts.id'))
+
+
+# --- 审计日志 ---
+class ActivityLog(db.Model):
+    __tablename__ = 'activity_logs'
+    id = db.Column(db.Integer, primary_key=True)
+    contract_id = db.Column(db.Integer, db.ForeignKey('contracts.id'))
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    action = db.Column(db.String(64))
+    details = db.Column(db.String(256))
+    ip_address = db.Column(db.String(64))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    operator = db.relationship('User')

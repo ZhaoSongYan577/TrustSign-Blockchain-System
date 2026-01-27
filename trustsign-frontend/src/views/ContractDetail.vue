@@ -1,235 +1,473 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { ArrowLeft, ChatDotRound, EditPen, Check, Promotion } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  ArrowLeft, Download, EditPen, Document, UploadFilled,
+  Refresh, CircleCheck, Lock, Connection, Edit
+} from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
 const user = ref({})
 const contract = ref({})
-const messages = ref([])
-const newMessage = ref('')
-const chatListRef = ref(null) // 用于滚动到底部
-let pollingTimer = null
+const attachments = ref([])
+const showSignModal = ref(false)
+const signLoading = ref(false)
+const signaturePad = ref(null)
+const isLoading = ref(false)
+let timer = null
 
-const statusMap = { 'draft': '草稿', 'pending': '待签署', 'signed': '已签署', 'on_chain': '已存证' }
+const statusMap = {
+  'draft': { text: '协商中', type: 'info', step: 0 },
+  'pending': { text: '定稿待签', type: 'warning', step: 1 },
+  'signed': { text: '签署完成', type: 'primary', step: 2 },
+  'on_chain': { text: '已生效', type: 'success', step: 3 },
+  'terminated': { text: '已终止', type: 'danger', step: 3 }
+}
 
-onMounted(async () => {
-  const userData = localStorage.getItem('user')
-  if (userData) user.value = JSON.parse(userData)
-
-  await loadContract()
-  await loadMessages()
-
-  // 启动轮询：每3秒去后端拉取一次最新消息
-  pollingTimer = setInterval(loadMessages, 3000)
+onMounted(() => {
+  const u = localStorage.getItem('user')
+  if(u) user.value = JSON.parse(u)
+  loadData()
+  timer = setInterval(() => { loadData(false) }, 3000)
 })
 
 onUnmounted(() => {
-  // 离开页面时清除轮询定时器
-  if (pollingTimer) clearInterval(pollingTimer)
+  if (timer) clearInterval(timer)
 })
 
-const loadContract = async () => {
-  const res = await fetch(`/api/contracts/${route.params.id}`)
-  contract.value = await res.json()
-}
-
-// 👇 核心修复：从后端加载真实消息
-const loadMessages = async () => {
+const loadData = async (showLoading = false) => {
+  if(showLoading) isLoading.value = true
   try {
-    const res = await fetch(`/api/contracts/${route.params.id}/messages`)
-    if (res.ok) {
-      const newMessages = await res.json()
-      // 简单粗暴：如果消息数量变了，就更新并滚动到底部
-      if (newMessages.length > messages.value.length) {
-        messages.value = newMessages
-        scrollToBottom()
-      }
-    }
-  } catch (e) {
-    console.error('加载消息失败', e)
+    const res = await fetch(`/api/contracts/${route.params.id}`)
+    const data = await res.json()
+    contract.value = data
+    attachments.value = data.files || []
+  } catch(e) {
+    console.error(e)
+  } finally {
+    if(showLoading) isLoading.value = false
   }
 }
 
-// 滚动到最新消息
-const scrollToBottom = () => {
-  nextTick(() => {
-    if (chatListRef.value) {
-      chatListRef.value.scrollTop = chatListRef.value.scrollHeight
-    }
+const handleManualRefresh = () => {
+  loadData(true)
+  ElMessage.success('状态已刷新')
+}
+
+const isMe = (uid) => uid === user.value.user_id
+const isCreator = computed(() => isMe(contract.value.user_id))
+
+// 判断“我”是否已经确认了定稿
+const iHaveConfirmed = computed(() => {
+  if (isMe(contract.value.user_id)) return contract.value.party_a_confirmed
+  if (isMe(contract.value.partner_id)) return contract.value.party_b_confirmed
+  return false
+})
+
+const iHaveSigned = computed(() => {
+  if (isMe(contract.value.user_id)) return contract.value.party_a_signed
+  if (isMe(contract.value.partner_id)) return contract.value.party_b_signed
+  return false
+})
+
+// 跳转编辑
+const goEdit = () => {
+  if (contract.value.status !== 'draft') {
+    ElMessage.warning('非协商状态不可编辑')
+    return
+  }
+  // 提示用户
+  ElMessageBox.confirm('修改条款将自动撤销双方的“已确认”状态，并通知对方重新审核。继续吗？', '修改提示', {
+    confirmButtonText: '去修改',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    router.push(`/contracts/create?id=${contract.value.id}`)
+  }).catch(()=>{})
+}
+
+// 定稿逻辑
+const handleFinalize = async () => {
+  await ElMessageBox.confirm('确认当前条款内容无误吗？确认后若对方也同意，将进入签署阶段。', '确认定稿', {
+    confirmButtonText: '确认无误',
+    cancelButtonText: '再看看',
+    type: 'success'
   })
-}
 
-// 👇 核心修复：发送真实消息到后端
-const sendMessage = async () => {
-  if (!newMessage.value.trim()) return
-
-  const contentToSend = newMessage.value
-  newMessage.value = '' // 先清空输入框提升体验
-
-  try {
-    const res = await fetch('/api/contracts/message', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contract_id: contract.value.id,
-        user_id: user.value.user_id,
-        content: contentToSend
-      })
+  const res = await fetch('/api/contracts/finalize', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      contract_id: contract.value.id,
+      user_id: user.value.user_id
     })
-    if (res.ok) {
-      loadMessages() // 发送成功后立即拉取一次
-    }
-  } catch (e) {
-    ElMessage.error('发送失败')
-    newMessage.value = contentToSend // 失败了把内容放回去
+  })
+  if (res.ok) {
+    ElMessage.success('已确认条款')
+    loadData(true)
+  } else {
+    const err = await res.json()
+    ElMessage.error(err.error || '操作失败')
   }
 }
 
-const isOwner = computed(() => contract.value.user_id === user.value.user_id)
-const isPartner = computed(() => contract.value.partner_id === user.value.user_id)
+const submitSign = async () => {
+  const { isEmpty, data } = signaturePad.value.saveSignature()
+  if (isEmpty) return ElMessage.warning('请在空白区域手写签名')
 
-// 发起签署
-const handleLaunch = async () => {
-  await updateStatus('pending')
-  ElMessage.success('已发起签署，乙方将收到通知')
-  loadContract()
-}
-
-// 立即签署
-const handleSign = async () => {
+  signLoading.value = true
   try {
     const res = await fetch('/api/contracts/sign', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contract_id: contract.value.id,
-        user_id: user.value.user_id
-      })
-    })
-    if (res.ok) {
-      ElMessage.success('签署成功！')
-      loadContract()
-      // 发一条系统消息
-      sendMessageSystem('我已完成签署。')
-    }
-  } catch (e) {
-    ElMessage.error(e.message || '签署失败')
-  }
-}
-
-// 发送系统提示消息的辅助函数
-const sendMessageSystem = async (text) => {
-   await fetch('/api/contracts/message', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
         contract_id: contract.value.id,
         user_id: user.value.user_id,
-        content: `[系统消息] ${text}`
+        signature: data
       })
     })
-    loadMessages()
+
+    if (res.ok) {
+      ElMessage.success('签署成功')
+      showSignModal.value = false
+      loadData(true)
+    } else {
+      let errMsg = '签署失败'
+      try {
+        const err = await res.json()
+        errMsg = err.error || errMsg
+      } catch (jsonErr) {}
+      ElMessage.error(errMsg)
+    }
+  } catch (e) {
+    ElMessage.error('网络请求失败')
+  } finally {
+    signLoading.value = false
+  }
 }
 
-const updateStatus = async (status) => {
-  await fetch('/api/contracts/status', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contract_id: contract.value.id, status })
+const uploadChain = async () => {
+  isLoading.value = true
+  try {
+    const res = await fetch('/api/contracts/upload_chain', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ contract_id: contract.value.id })
+    })
+    if (res.ok) {
+      ElMessage.success('存证成功，合同正式生效')
+      loadData(true)
+    }
+  } finally {
+    isLoading.value = false
+  }
+}
+
+const handleDownload = async () => {
+  const res = await fetch(`/api/contracts/download/${contract.value.id}`)
+  if (res.ok) {
+    const data = await res.json()
+    const fullUrl = `http://127.0.0.1:5000${data.url}`
+    window.open(fullUrl, '_blank')
+  } else {
+    ElMessage.error('证书文件尚未生成，请稍后')
+  }
+}
+
+const handleUploadSuccess = () => {
+  ElMessage.success('附件上传成功')
+  loadData(true)
+}
+
+const openSign = () => {
+  showSignModal.value = true
+  nextTick(() => {
+    if(signaturePad.value) {
+      signaturePad.value.resizeCanvas()
+    }
   })
 }
 </script>
 
 <template>
-  <div class="room-container">
-    <header class="room-header">
-      <div class="left">
-        <el-button link :icon="ArrowLeft" @click="router.back()">返回列表</el-button>
-        <span class="title">{{ contract.title }}</span>
-        <el-tag effect="dark" :type="contract.status === 'signed' ? 'success' : ''">{{ statusMap[contract.status] }}</el-tag>
+  <div class="workspace-layout">
+    <header class="top-nav">
+      <div class="nav-left">
+        <el-button link :icon="ArrowLeft" @click="router.back()" class="back-btn"></el-button>
+        <div class="contract-info">
+          <h1 class="title">{{ contract.title }}</h1>
+          <div class="meta">
+            <el-tag size="small" effect="plain">ID: {{ contract.id }}</el-tag>
+            <span class="sub-text">合作方 ID: {{ isCreator ? contract.partner_id : contract.user_id }}</span>
+          </div>
+        </div>
       </div>
-      <div class="rightActions">
-        <template v-if="contract.status === 'draft' && isOwner">
-           <el-button type="primary" :icon="Promotion" @click="handleLaunch">发起签署</el-button>
-        </template>
-        <template v-if="contract.status === 'pending' && isPartner">
-           <el-button type="success" :icon="EditPen" @click="handleSign">立即签署</el-button>
-        </template>
-        <template v-if="contract.status === 'signed'">
-           <el-button type="success" plain :icon="Check" disabled>签署完成</el-button>
-        </template>
+      <div class="nav-right">
+        <el-tag :type="statusMap[contract.status]?.type || 'info'" effect="dark" size="large">
+          {{ statusMap[contract.status]?.text || '加载中' }}
+        </el-tag>
       </div>
     </header>
 
-    <div class="room-body">
-      <div class="contract-viewer">
-        <div class="paper ql-editor" v-html="contract.content"></div>
+    <div class="main-body">
+      <div class="left-document">
+        <div class="paper-container">
+          <div class="paper-content ql-editor" v-html="contract.content"></div>
+        </div>
       </div>
 
-      <div class="chat-panel">
-        <div class="chat-header">
-          <el-icon><ChatDotRound /></el-icon> 协商记录
-        </div>
-        <div class="chat-list" ref="chatListRef">
-          <div
-            v-for="msg in messages"
-            :key="msg.id"
-            :class="['msg-row', msg.sender_id === user.user_id ? 'me' : 'other']"
-          >
-            <el-avatar class="avatar" :size="30" :style="{background: msg.sender_id === user.user_id ? '#409EFF' : '#fab6b6'}">
-              {{ msg.sender_name[0].toUpperCase() }}
-            </el-avatar>
-            <div class="bubble-container">
-              <div class="sender-name" v-if="msg.sender_id !== user.user_id">{{ msg.sender_name }}</div>
-              <div class="bubble">
-                <div class="content">{{ msg.content }}</div>
+      <div class="right-sidebar">
+
+        <div class="sidebar-card">
+          <div class="card-header">
+            <span class="card-title"><el-icon><Document /></el-icon> 附件管理</span>
+          </div>
+          <div class="card-body">
+            <el-upload
+              v-if="contract.status === 'draft'"
+              class="upload-box"
+              action="/api/contracts/upload_attachment"
+              :data="{ contract_id: contract.id }"
+              :show-file-list="false"
+              :on-success="handleUploadSuccess"
+              drag
+            >
+              <div class="upload-placeholder">
+                <el-icon class="upload-icon"><UploadFilled /></el-icon>
+                <span>上传附件 (Max 16MB)</span>
               </div>
-              <div class="time">{{ msg.created_at.substring(5, 16) }}</div>
+            </el-upload>
+
+            <div class="file-list">
+              <div v-if="attachments.length === 0" class="empty-file">暂无附件</div>
+              <div v-for="f in attachments" :key="f.id" class="file-item">
+                <el-icon><Document /></el-icon>
+                <a :href="'http://127.0.0.1:5000'+f.url" target="_blank" class="file-link">{{ f.name }}</a>
+              </div>
             </div>
           </div>
         </div>
-        <div class="chat-input">
-          <el-input
-            v-model="newMessage"
-            placeholder="输入协商内容..."
-            @keyup.enter="sendMessage"
-          >
-            <template #append>
-              <el-button @click="sendMessage">发送</el-button>
-            </template>
-          </el-input>
+
+        <div class="sidebar-card">
+          <div class="card-header">
+            <span class="card-title"><el-icon><EditPen /></el-icon> 签署流程</span>
+            <el-button link type="primary" size="small" :icon="Refresh" @click="handleManualRefresh">刷新</el-button>
+          </div>
+
+          <div class="card-body">
+            <el-steps direction="vertical" :active="statusMap[contract.status]?.step" finish-status="success">
+
+              <el-step title="双方定稿">
+                <template #description>
+                  <div class="step-content">
+                    <div class="check-row">
+                      <span>甲方确认</span>
+                      <el-icon :class="contract.party_a_confirmed ? 'success-text' : 'gray-text'">
+                        <CircleCheck />
+                      </el-icon>
+                    </div>
+                    <div class="check-row">
+                      <span>乙方确认</span>
+                      <el-icon :class="contract.party_b_confirmed ? 'success-text' : 'gray-text'">
+                        <CircleCheck />
+                      </el-icon>
+                    </div>
+
+                    <div v-if="contract.status === 'draft'">
+
+                      <el-button
+                        type="primary"
+                        plain
+                        class="action-btn"
+                        :icon="Edit"
+                        @click="goEdit"
+                        style="margin-bottom: 10px;"
+                      >
+                        修改/编辑条款
+                      </el-button>
+
+                      <el-button
+                        v-if="!iHaveConfirmed"
+                        type="warning"
+                        class="action-btn"
+                        :icon="Lock"
+                        @click="handleFinalize"
+                      >
+                        确认当前条款无误
+                      </el-button>
+
+                      <el-button
+                        v-else
+                        type="info"
+                        disabled
+                        class="action-btn"
+                      >
+                        已确认，等待对方...
+                      </el-button>
+
+                      <div class="wait-text">提示：修改条款将重置双方确认状态</div>
+                    </div>
+                  </div>
+                </template>
+              </el-step>
+
+              <el-step title="区块链签署">
+                <template #description>
+                  <div class="step-content">
+                    <div v-if="contract.status === 'pending'">
+                      <el-button
+                        v-if="!iHaveSigned"
+                        type="success"
+                        class="action-btn"
+                        @click="openSign"
+                      >
+                        立即签署
+                      </el-button>
+                      <el-button v-else type="success" disabled plain class="action-btn">
+                        <el-icon><CircleCheck /></el-icon> 您已签署
+                      </el-button>
+                    </div>
+                    <div class="sign-status" v-if="contract.status === 'pending'">
+                      <small>{{ iHaveSigned ? '等待对方签署...' : '请您签署合同' }}</small>
+                    </div>
+                  </div>
+                </template>
+              </el-step>
+
+              <el-step title="合同生效">
+                <template #description>
+                  <div class="step-content" v-if="contract.status === 'signed' || contract.status === 'on_chain'">
+                    <div class="success-banner">
+                      <el-icon><CircleCheck /></el-icon> 合同已生效
+                    </div>
+
+                    <el-button
+                      v-if="contract.status === 'signed'"
+                      type="primary"
+                      class="action-btn"
+                      :loading="isLoading"
+                      :icon="Connection"
+                      @click="uploadChain"
+                    >
+                      一键上链存证
+                    </el-button>
+
+                    <el-button
+                      v-if="contract.status === 'on_chain'"
+                      class="black-btn action-btn"
+                      :icon="Download"
+                      @click="handleDownload"
+                    >
+                      下载 PDF 存证证书
+                    </el-button>
+
+                    <div v-if="contract.tx_hash" class="chain-id">
+                      Chain ID: {{ contract.tx_hash.substring(0, 10) }}...
+                    </div>
+                  </div>
+                </template>
+              </el-step>
+
+            </el-steps>
+          </div>
         </div>
+
       </div>
     </div>
+
+    <el-dialog
+      v-model="showSignModal"
+      title="请在下方区域手写签名"
+      width="600px"
+      destroy-on-close
+      append-to-body
+    >
+      <div class="sign-board-wrapper">
+        <VueSignaturePad
+          width="100%"
+          height="300px"
+          ref="signaturePad"
+          :options="{ penColor: '#000', backgroundColor: '#fff' }"
+        />
+      </div>
+      <div class="sign-tip">请使用鼠标或触控板书写，书写内容将具有法律效力</div>
+      <template #footer>
+        <el-button @click="signaturePad.undoSignature()">撤销重写</el-button>
+        <el-button type="primary" :loading="signLoading" @click="submitSign">确认提交</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <style scoped>
-.room-container { height: 100vh; display: flex; flex-direction: column; background: #f0f2f5; }
-.room-header { height: 60px; background: white; border-bottom: 1px solid #ddd; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); z-index: 10; }
-.left { display: flex; align-items: center; gap: 15px; }
-.title { font-size: 16px; font-weight: bold; color: #333; }
+/* 全局布局 */
+.workspace-layout { display: flex; flex-direction: column; height: 100vh; background: #f5f7fa; }
 
-.room-body { flex: 1; display: flex; overflow: hidden; }
-.contract-viewer { flex: 1; overflow-y: auto; padding: 30px; display: flex; justify-content: center; background: #eef0f5; }
-/* 引入 quill 的样式确保预览和编辑一致 */
-.paper { width: 210mm; min-height: 297mm; background: white; box-shadow: 0 4px 15px rgba(0,0,0,0.08); padding: 40px !important; }
+/* 顶部导航 */
+.top-nav {
+  height: 64px; background: white; border-bottom: 1px solid #e4e7ed;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 24px; flex-shrink: 0; box-shadow: 0 1px 4px rgba(0,21,41,0.08);
+}
+.nav-left { display: flex; align-items: center; gap: 16px; }
+.back-btn { font-size: 18px; }
+.contract-info .title { font-size: 18px; font-weight: 600; margin: 0; line-height: 1.2; }
+.contract-info .meta { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.sub-text { font-size: 12px; color: #909399; }
 
-.chat-panel { width: 380px; background: white; border-left: 1px solid #ddd; display: flex; flex-direction: column; box-shadow: -2px 0 10px rgba(0,0,0,0.05); z-index: 5; }
-.chat-header { height: 50px; border-bottom: 1px solid #eee; display: flex; align-items: center; padding: 0 20px; font-weight: bold; gap: 8px; color: #333; background: #fafafa; }
-.chat-list { flex: 1; overflow-y: auto; padding: 20px; background: #f3f5f7; scroll-behavior: smooth; }
-.chat-input { padding: 15px; border-top: 1px solid #eee; background: white; }
+/* 主体区域 */
+.main-body { flex: 1; display: flex; overflow: hidden; padding: 20px; gap: 20px; }
 
-.msg-row { display: flex; margin-bottom: 20px; gap: 10px; }
-.msg-row.me { flex-direction: row-reverse; }
-.bubble-container { display: flex; flex-direction: column; max-width: 75%; }
-.msg-row.me .bubble-container { align-items: flex-end; }
-.sender-name { font-size: 12px; color: #999; margin-bottom: 4px; margin-left: 4px; }
-.bubble { background: white; padding: 10px 14px; border-radius: 12px; font-size: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); position: relative; word-break: break-word;}
-.msg-row.other .bubble { border-top-left-radius: 2px; }
-.msg-row.me .bubble { background: #95ec69; border-top-right-radius: 2px; }
-.time { font-size: 12px; color: #ccc; margin-top: 6px; margin-right: 4px; }
+/* 左侧文档 */
+.left-document { flex: 1; overflow-y: auto; display: flex; justify-content: center; }
+.paper-container {
+  width: 100%; max-width: 800px; background: white; min-height: 100%;
+  padding: 40px; box-shadow: 0 2px 12px 0 rgba(0,0,0,0.05); border-radius: 4px;
+}
+.paper-content { font-family: 'Songti SC', serif; line-height: 1.8; color: #333; }
+
+/* 右侧侧边栏 */
+.right-sidebar { width: 320px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+
+/* 卡片通用样式 */
+.sidebar-card { background: white; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); overflow: hidden; }
+.card-header { padding: 12px 16px; border-bottom: 1px solid #f0f2f5; display: flex; justify-content: space-between; align-items: center; }
+.card-title { font-weight: 600; font-size: 14px; color: #303133; display: flex; align-items: center; gap: 6px; }
+.card-body { padding: 16px; }
+
+/* 附件样式 */
+.upload-box :deep(.el-upload-dragger) {
+  padding: 20px 10px;
+  border: 1px dashed #409EFF;
+  background-color: #ecf5ff;
+  border-radius: 4px;
+}
+.upload-placeholder { display: flex; flex-direction: column; align-items: center; color: #409EFF; font-size: 13px; }
+.upload-icon { font-size: 20px; margin-bottom: 5px; }
+.file-list { margin-top: 15px; }
+.empty-file { text-align: center; color: #c0c4cc; font-size: 12px; padding: 10px 0; }
+.file-item { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-bottom: 8px; }
+.file-link { color: #606266; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-link:hover { color: #409EFF; text-decoration: underline; }
+
+/* 签署流程样式 */
+.step-content { margin-top: 10px; margin-bottom: 20px; }
+.check-row { display: flex; justify-content: space-between; font-size: 13px; color: #606266; margin-bottom: 6px; }
+.success-text { color: #67C23A; }
+.gray-text { color: #DCDFE6; }
+.action-btn { width: 100%; margin-top: 10px; font-weight: 500; }
+.wait-text { font-size: 12px; color: #909399; margin-top: 8px; text-align: center; }
+.sign-status { text-align: center; color: #909399; margin-top: 5px; }
+
+/* 结果样式 */
+.success-banner { color: #67C23A; font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 5px; margin-bottom: 5px; }
+.black-btn { background-color: #1a1a1a; border-color: #1a1a1a; color: white; }
+.black-btn:hover { background-color: #333; border-color: #333; color: white; }
+.chain-id { font-family: monospace; font-size: 10px; color: #909399; margin-top: 8px; word-break: break-all; text-align: center; }
+
+/* 签名板样式 */
+.sign-board-wrapper { border: 2px dashed #dcdfe6; border-radius: 4px; overflow: hidden; background: #fff; }
+.sign-tip { text-align: center; font-size: 12px; color: #909399; margin-top: 10px; }
 </style>

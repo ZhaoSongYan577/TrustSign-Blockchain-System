@@ -1,0 +1,3717 @@
+=== PROJECT STRUCTURE ===
+TrustSign_Refactored/
+    .gitignore
+    all_code.txt
+    pythonProject3/
+    trustsign-frontend/
+        .gitignore
+        index.html
+        jsconfig.json
+        package.json
+        README.md
+        vite.config.js
+        public/
+            favicon.ico
+        src/
+            App.vue
+            main.js
+            assets/
+                base.css
+                logo.svg
+                main.css
+            components/
+                HelloWorld.vue
+                TheWelcome.vue
+                WelcomeItem.vue
+                icons/
+                    IconCommunity.vue
+                    IconDocumentation.vue
+                    IconEcosystem.vue
+                    IconSupport.vue
+                    IconTooling.vue
+            router/
+                index.js
+            views/
+                AboutView.vue
+                AdminDashboard.vue
+                ContractDetail.vue
+                ContractEditor.vue
+                HomeView.vue
+                LoginView.vue
+                ProfileView.vue
+                SocialView.vue
+                VerifyView.vue
+    TrustSign_Refactored/
+        config.py
+        requirements.txt
+        run.py
+        app/
+            models.py
+            __init__.py
+            routes/
+                admin.py
+                auth.py
+                contracts.py
+                main.py
+                social.py
+                __init__.py
+            services/
+                blockchain.py
+                utils.py
+                __init__.py
+            static/
+                css
+                js
+                contracts/
+                    contract_1_a782e2.pdf
+                    contract_2_532a96.pdf
+                    contract_2_858b00.pdf
+                    contract_2_final.pdf
+                    contract_3_afda91.pdf
+                    contract_4_af41ef.pdf
+                uploads/
+                    4fd33fb807a945b695d7ae144d067068.pdf
+            templates/
+                index.html
+            utils/
+                crypto.py
+                pdf.py
+                __init__.py
+        tests/
+            conftest.py
+            __init__.py
+
+
+=== FILE CONTENTS ===
+
+
+==================== START: trustsign-frontend\index.html ====================
+<!DOCTYPE html>
+<html lang="">
+  <head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="/favicon.ico">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vite App</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+
+==================== END: trustsign-frontend\index.html ====================
+
+
+==================== START: trustsign-frontend\vite.config.js ====================
+import { fileURLToPath, URL } from 'node:url'
+
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import vueDevTools from 'vite-plugin-vue-devtools'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [
+    vue(),
+    vueDevTools(),
+  ],
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url))
+    },
+  },
+  // 👇 核心修改：添加服务器代理配置
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:5000', // Flask 后端地址
+        changeOrigin: true,
+        // rewrite: (path) => path.replace(/^\/api/, '') // 如果后端路由没写 /api 前缀才需要这行，我们写了，所以不需要
+      }
+    }
+  }
+})
+==================== END: trustsign-frontend\vite.config.js ====================
+
+
+==================== START: trustsign-frontend\src\App.vue ====================
+<script setup>
+import { RouterView } from 'vue-router'
+</script>
+
+<template>
+  <RouterView />
+</template>
+
+<style>
+/* 全局样式重置 */
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #f4f6f9; /* 企业级系统常用的淡灰背景 */
+}
+</style>
+==================== END: trustsign-frontend\src\App.vue ====================
+
+
+==================== START: trustsign-frontend\src\main.js ====================
+import './assets/main.css'
+
+import { createApp } from 'vue'
+import App from './App.vue'
+import router from './router'
+import ElementPlus from 'element-plus'
+import 'element-plus/dist/index.css'
+import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+
+// 引入编辑器
+import { QuillEditor } from '@vueup/vue-quill'
+import '@vueup/vue-quill/dist/vue-quill.snow.css';
+
+// 👇 引入签名板
+import VueSignaturePad from 'vue-signature-pad';
+
+const app = createApp(App)
+
+for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+  app.component(key, component)
+}
+
+app.use(router)
+app.use(ElementPlus)
+// 👇 注册签名板
+app.use(VueSignaturePad);
+
+app.component('QuillEditor', QuillEditor)
+
+app.mount('#app')
+==================== END: trustsign-frontend\src\main.js ====================
+
+
+==================== START: trustsign-frontend\src\assets\base.css ====================
+/* color palette from <https://github.com/vuejs/theme> */
+:root {
+  --vt-c-white: #ffffff;
+  --vt-c-white-soft: #f8f8f8;
+  --vt-c-white-mute: #f2f2f2;
+
+  --vt-c-black: #181818;
+  --vt-c-black-soft: #222222;
+  --vt-c-black-mute: #282828;
+
+  --vt-c-indigo: #2c3e50;
+
+  --vt-c-divider-light-1: rgba(60, 60, 60, 0.29);
+  --vt-c-divider-light-2: rgba(60, 60, 60, 0.12);
+  --vt-c-divider-dark-1: rgba(84, 84, 84, 0.65);
+  --vt-c-divider-dark-2: rgba(84, 84, 84, 0.48);
+
+  --vt-c-text-light-1: var(--vt-c-indigo);
+  --vt-c-text-light-2: rgba(60, 60, 60, 0.66);
+  --vt-c-text-dark-1: var(--vt-c-white);
+  --vt-c-text-dark-2: rgba(235, 235, 235, 0.64);
+}
+
+/* semantic color variables for this project */
+:root {
+  --color-background: var(--vt-c-white);
+  --color-background-soft: var(--vt-c-white-soft);
+  --color-background-mute: var(--vt-c-white-mute);
+
+  --color-border: var(--vt-c-divider-light-2);
+  --color-border-hover: var(--vt-c-divider-light-1);
+
+  --color-heading: var(--vt-c-text-light-1);
+  --color-text: var(--vt-c-text-light-1);
+
+  --section-gap: 160px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: var(--vt-c-black);
+    --color-background-soft: var(--vt-c-black-soft);
+    --color-background-mute: var(--vt-c-black-mute);
+
+    --color-border: var(--vt-c-divider-dark-2);
+    --color-border-hover: var(--vt-c-divider-dark-1);
+
+    --color-heading: var(--vt-c-text-dark-1);
+    --color-text: var(--vt-c-text-dark-2);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  font-weight: normal;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--color-text);
+  background: var(--color-background);
+  transition:
+    color 0.5s,
+    background-color 0.5s;
+  line-height: 1.6;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    Oxygen,
+    Ubuntu,
+    Cantarell,
+    'Fira Sans',
+    'Droid Sans',
+    'Helvetica Neue',
+    sans-serif;
+  font-size: 15px;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+==================== END: trustsign-frontend\src\assets\base.css ====================
+
+
+==================== START: trustsign-frontend\src\assets\main.css ====================
+/* 全局重置样式 */
+body, html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+}
+==================== END: trustsign-frontend\src\assets\main.css ====================
+
+
+==================== START: trustsign-frontend\src\components\HelloWorld.vue ====================
+<script setup>
+defineProps({
+  msg: {
+    type: String,
+    required: true,
+  },
+})
+</script>
+
+<template>
+  <div class="greetings">
+    <h1 class="green">{{ msg }}</h1>
+    <h3>
+      You’ve successfully created a project with
+      <a href="https://vite.dev/" target="_blank" rel="noopener">Vite</a> +
+      <a href="https://vuejs.org/" target="_blank" rel="noopener">Vue 3</a>.
+    </h3>
+  </div>
+</template>
+
+<style scoped>
+h1 {
+  font-weight: 500;
+  font-size: 2.6rem;
+  position: relative;
+  top: -10px;
+}
+
+h3 {
+  font-size: 1.2rem;
+}
+
+.greetings h1,
+.greetings h3 {
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .greetings h1,
+  .greetings h3 {
+    text-align: left;
+  }
+}
+</style>
+
+==================== END: trustsign-frontend\src\components\HelloWorld.vue ====================
+
+
+==================== START: trustsign-frontend\src\components\TheWelcome.vue ====================
+<script setup>
+import WelcomeItem from './WelcomeItem.vue'
+import DocumentationIcon from './icons/IconDocumentation.vue'
+import ToolingIcon from './icons/IconTooling.vue'
+import EcosystemIcon from './icons/IconEcosystem.vue'
+import CommunityIcon from './icons/IconCommunity.vue'
+import SupportIcon from './icons/IconSupport.vue'
+
+const openReadmeInEditor = () => fetch('/__open-in-editor?file=README.md')
+</script>
+
+<template>
+  <WelcomeItem>
+    <template #icon>
+      <DocumentationIcon />
+    </template>
+    <template #heading>Documentation</template>
+
+    Vue’s
+    <a href="https://vuejs.org/" target="_blank" rel="noopener">official documentation</a>
+    provides you with all information you need to get started.
+  </WelcomeItem>
+
+  <WelcomeItem>
+    <template #icon>
+      <ToolingIcon />
+    </template>
+    <template #heading>Tooling</template>
+
+    This project is served and bundled with
+    <a href="https://vite.dev/guide/features.html" target="_blank" rel="noopener">Vite</a>. The
+    recommended IDE setup is
+    <a href="https://code.visualstudio.com/" target="_blank" rel="noopener">VSCode</a>
+    +
+    <a href="https://github.com/vuejs/language-tools" target="_blank" rel="noopener"
+      >Vue - Official</a
+    >. If you need to test your components and web pages, check out
+    <a href="https://vitest.dev/" target="_blank" rel="noopener">Vitest</a>
+    and
+    <a href="https://www.cypress.io/" target="_blank" rel="noopener">Cypress</a>
+    /
+    <a href="https://playwright.dev/" target="_blank" rel="noopener">Playwright</a>.
+
+    <br />
+
+    More instructions are available in
+    <a href="javascript:void(0)" @click="openReadmeInEditor"><code>README.md</code></a
+    >.
+  </WelcomeItem>
+
+  <WelcomeItem>
+    <template #icon>
+      <EcosystemIcon />
+    </template>
+    <template #heading>Ecosystem</template>
+
+    Get official tools and libraries for your project:
+    <a href="https://pinia.vuejs.org/" target="_blank" rel="noopener">Pinia</a>,
+    <a href="https://router.vuejs.org/" target="_blank" rel="noopener">Vue Router</a>,
+    <a href="https://test-utils.vuejs.org/" target="_blank" rel="noopener">Vue Test Utils</a>, and
+    <a href="https://github.com/vuejs/devtools" target="_blank" rel="noopener">Vue Dev Tools</a>. If
+    you need more resources, we suggest paying
+    <a href="https://github.com/vuejs/awesome-vue" target="_blank" rel="noopener">Awesome Vue</a>
+    a visit.
+  </WelcomeItem>
+
+  <WelcomeItem>
+    <template #icon>
+      <CommunityIcon />
+    </template>
+    <template #heading>Community</template>
+
+    Got stuck? Ask your question on
+    <a href="https://chat.vuejs.org" target="_blank" rel="noopener">Vue Land</a>
+    (our official Discord server), or
+    <a href="https://stackoverflow.com/questions/tagged/vue.js" target="_blank" rel="noopener"
+      >StackOverflow</a
+    >. You should also follow the official
+    <a href="https://bsky.app/profile/vuejs.org" target="_blank" rel="noopener">@vuejs.org</a>
+    Bluesky account or the
+    <a href="https://x.com/vuejs" target="_blank" rel="noopener">@vuejs</a>
+    X account for latest news in the Vue world.
+  </WelcomeItem>
+
+  <WelcomeItem>
+    <template #icon>
+      <SupportIcon />
+    </template>
+    <template #heading>Support Vue</template>
+
+    As an independent project, Vue relies on community backing for its sustainability. You can help
+    us by
+    <a href="https://vuejs.org/sponsor/" target="_blank" rel="noopener">becoming a sponsor</a>.
+  </WelcomeItem>
+</template>
+
+==================== END: trustsign-frontend\src\components\TheWelcome.vue ====================
+
+
+==================== START: trustsign-frontend\src\components\WelcomeItem.vue ====================
+<template>
+  <div class="item">
+    <i>
+      <slot name="icon"></slot>
+    </i>
+    <div class="details">
+      <h3>
+        <slot name="heading"></slot>
+      </h3>
+      <slot></slot>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.item {
+  margin-top: 2rem;
+  display: flex;
+  position: relative;
+}
+
+.details {
+  flex: 1;
+  margin-left: 1rem;
+}
+
+i {
+  display: flex;
+  place-items: center;
+  place-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--color-text);
+}
+
+h3 {
+  font-size: 1.2rem;
+  font-weight: 500;
+  margin-bottom: 0.4rem;
+  color: var(--color-heading);
+}
+
+@media (min-width: 1024px) {
+  .item {
+    margin-top: 0;
+    padding: 0.4rem 0 1rem calc(var(--section-gap) / 2);
+  }
+
+  i {
+    top: calc(50% - 25px);
+    left: -26px;
+    position: absolute;
+    border: 1px solid var(--color-border);
+    background: var(--color-background);
+    border-radius: 8px;
+    width: 50px;
+    height: 50px;
+  }
+
+  .item:before {
+    content: ' ';
+    border-left: 1px solid var(--color-border);
+    position: absolute;
+    left: 0;
+    bottom: calc(50% + 25px);
+    height: calc(50% - 25px);
+  }
+
+  .item:after {
+    content: ' ';
+    border-left: 1px solid var(--color-border);
+    position: absolute;
+    left: 0;
+    top: calc(50% + 25px);
+    height: calc(50% - 25px);
+  }
+
+  .item:first-of-type:before {
+    display: none;
+  }
+
+  .item:last-of-type:after {
+    display: none;
+  }
+}
+</style>
+
+==================== END: trustsign-frontend\src\components\WelcomeItem.vue ====================
+
+
+==================== START: trustsign-frontend\src\components\icons\IconCommunity.vue ====================
+<template>
+  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor">
+    <path
+      d="M15 4a1 1 0 1 0 0 2V4zm0 11v-1a1 1 0 0 0-1 1h1zm0 4l-.707.707A1 1 0 0 0 16 19h-1zm-4-4l.707-.707A1 1 0 0 0 11 14v1zm-4.707-1.293a1 1 0 0 0-1.414 1.414l1.414-1.414zm-.707.707l-.707-.707.707.707zM9 11v-1a1 1 0 0 0-.707.293L9 11zm-4 0h1a1 1 0 0 0-1-1v1zm0 4H4a1 1 0 0 0 1.707.707L5 15zm10-9h2V4h-2v2zm2 0a1 1 0 0 1 1 1h2a3 3 0 0 0-3-3v2zm1 1v6h2V7h-2zm0 6a1 1 0 0 1-1 1v2a3 3 0 0 0 3-3h-2zm-1 1h-2v2h2v-2zm-3 1v4h2v-4h-2zm1.707 3.293l-4-4-1.414 1.414 4 4 1.414-1.414zM11 14H7v2h4v-2zm-4 0c-.276 0-.525-.111-.707-.293l-1.414 1.414C5.42 15.663 6.172 16 7 16v-2zm-.707 1.121l3.414-3.414-1.414-1.414-3.414 3.414 1.414 1.414zM9 12h4v-2H9v2zm4 0a3 3 0 0 0 3-3h-2a1 1 0 0 1-1 1v2zm3-3V3h-2v6h2zm0-6a3 3 0 0 0-3-3v2a1 1 0 0 1 1 1h2zm-3-3H3v2h10V0zM3 0a3 3 0 0 0-3 3h2a1 1 0 0 1 1-1V0zM0 3v6h2V3H0zm0 6a3 3 0 0 0 3 3v-2a1 1 0 0 1-1-1H0zm3 3h2v-2H3v2zm1-1v4h2v-4H4zm1.707 4.707l.586-.586-1.414-1.414-.586.586 1.414 1.414z"
+    />
+  </svg>
+</template>
+
+==================== END: trustsign-frontend\src\components\icons\IconCommunity.vue ====================
+
+
+==================== START: trustsign-frontend\src\components\icons\IconDocumentation.vue ====================
+<template>
+  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="17" fill="currentColor">
+    <path
+      d="M11 2.253a1 1 0 1 0-2 0h2zm-2 13a1 1 0 1 0 2 0H9zm.447-12.167a1 1 0 1 0 1.107-1.666L9.447 3.086zM1 2.253L.447 1.42A1 1 0 0 0 0 2.253h1zm0 13H0a1 1 0 0 0 1.553.833L1 15.253zm8.447.833a1 1 0 1 0 1.107-1.666l-1.107 1.666zm0-14.666a1 1 0 1 0 1.107 1.666L9.447 1.42zM19 2.253h1a1 1 0 0 0-.447-.833L19 2.253zm0 13l-.553.833A1 1 0 0 0 20 15.253h-1zm-9.553-.833a1 1 0 1 0 1.107 1.666L9.447 14.42zM9 2.253v13h2v-13H9zm1.553-.833C9.203.523 7.42 0 5.5 0v2c1.572 0 2.961.431 3.947 1.086l1.107-1.666zM5.5 0C3.58 0 1.797.523.447 1.42l1.107 1.666C2.539 2.431 3.928 2 5.5 2V0zM0 2.253v13h2v-13H0zm1.553 13.833C2.539 15.431 3.928 15 5.5 15v-2c-1.92 0-3.703.523-5.053 1.42l1.107 1.666zM5.5 15c1.572 0 2.961.431 3.947 1.086l1.107-1.666C9.203 13.523 7.42 13 5.5 13v2zm5.053-11.914C11.539 2.431 12.928 2 14.5 2V0c-1.92 0-3.703.523-5.053 1.42l1.107 1.666zM14.5 2c1.573 0 2.961.431 3.947 1.086l1.107-1.666C18.203.523 16.421 0 14.5 0v2zm3.5.253v13h2v-13h-2zm1.553 12.167C18.203 13.523 16.421 13 14.5 13v2c1.573 0 2.961.431 3.947 1.086l1.107-1.666zM14.5 13c-1.92 0-3.703.523-5.053 1.42l1.107 1.666C11.539 15.431 12.928 15 14.5 15v-2z"
+    />
+  </svg>
+</template>
+
+==================== END: trustsign-frontend\src\components\icons\IconDocumentation.vue ====================
+
+
+==================== START: trustsign-frontend\src\components\icons\IconEcosystem.vue ====================
+<template>
+  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="20" fill="currentColor">
+    <path
+      d="M11.447 8.894a1 1 0 1 0-.894-1.789l.894 1.789zm-2.894-.789a1 1 0 1 0 .894 1.789l-.894-1.789zm0 1.789a1 1 0 1 0 .894-1.789l-.894 1.789zM7.447 7.106a1 1 0 1 0-.894 1.789l.894-1.789zM10 9a1 1 0 1 0-2 0h2zm-2 2.5a1 1 0 1 0 2 0H8zm9.447-5.606a1 1 0 1 0-.894-1.789l.894 1.789zm-2.894-.789a1 1 0 1 0 .894 1.789l-.894-1.789zm2 .789a1 1 0 1 0 .894-1.789l-.894 1.789zm-1.106-2.789a1 1 0 1 0-.894 1.789l.894-1.789zM18 5a1 1 0 1 0-2 0h2zm-2 2.5a1 1 0 1 0 2 0h-2zm-5.447-4.606a1 1 0 1 0 .894-1.789l-.894 1.789zM9 1l.447-.894a1 1 0 0 0-.894 0L9 1zm-2.447.106a1 1 0 1 0 .894 1.789l-.894-1.789zm-6 3a1 1 0 1 0 .894 1.789L.553 4.106zm2.894.789a1 1 0 1 0-.894-1.789l.894 1.789zm-2-.789a1 1 0 1 0-.894 1.789l.894-1.789zm1.106 2.789a1 1 0 1 0 .894-1.789l-.894 1.789zM2 5a1 1 0 1 0-2 0h2zM0 7.5a1 1 0 1 0 2 0H0zm8.553 12.394a1 1 0 1 0 .894-1.789l-.894 1.789zm-1.106-2.789a1 1 0 1 0-.894 1.789l.894-1.789zm1.106 1a1 1 0 1 0 .894 1.789l-.894-1.789zm2.894.789a1 1 0 1 0-.894-1.789l.894 1.789zM8 19a1 1 0 1 0 2 0H8zm2-2.5a1 1 0 1 0-2 0h2zm-7.447.394a1 1 0 1 0 .894-1.789l-.894 1.789zM1 15H0a1 1 0 0 0 .553.894L1 15zm1-2.5a1 1 0 1 0-2 0h2zm12.553 2.606a1 1 0 1 0 .894 1.789l-.894-1.789zM17 15l.447.894A1 1 0 0 0 18 15h-1zm1-2.5a1 1 0 1 0-2 0h2zm-7.447-5.394l-2 1 .894 1.789 2-1-.894-1.789zm-1.106 1l-2-1-.894 1.789 2 1 .894-1.789zM8 9v2.5h2V9H8zm8.553-4.894l-2 1 .894 1.789 2-1-.894-1.789zm.894 0l-2-1-.894 1.789 2 1 .894-1.789zM16 5v2.5h2V5h-2zm-4.553-3.894l-2-1-.894 1.789 2 1 .894-1.789zm-2.894-1l-2 1 .894 1.789 2-1L8.553.106zM1.447 5.894l2-1-.894-1.789-2 1 .894 1.789zm-.894 0l2 1 .894-1.789-2-1-.894 1.789zM0 5v2.5h2V5H0zm9.447 13.106l-2-1-.894 1.789 2 1 .894-1.789zm0 1.789l2-1-.894-1.789-2 1 .894 1.789zM10 19v-2.5H8V19h2zm-6.553-3.894l-2-1-.894 1.789 2 1 .894-1.789zM2 15v-2.5H0V15h2zm13.447 1.894l2-1-.894-1.789-2 1 .894 1.789zM18 15v-2.5h-2V15h2z"
+    />
+  </svg>
+</template>
+
+==================== END: trustsign-frontend\src\components\icons\IconEcosystem.vue ====================
+
+
+==================== START: trustsign-frontend\src\components\icons\IconSupport.vue ====================
+<template>
+  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor">
+    <path
+      d="M10 3.22l-.61-.6a5.5 5.5 0 0 0-7.666.105 5.5 5.5 0 0 0-.114 7.665L10 18.78l8.39-8.4a5.5 5.5 0 0 0-.114-7.665 5.5 5.5 0 0 0-7.666-.105l-.61.61z"
+    />
+  </svg>
+</template>
+
+==================== END: trustsign-frontend\src\components\icons\IconSupport.vue ====================
+
+
+==================== START: trustsign-frontend\src\components\icons\IconTooling.vue ====================
+<!-- This icon is from <https://github.com/Templarian/MaterialDesign>, distributed under Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0) license-->
+<template>
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    aria-hidden="true"
+    role="img"
+    class="iconify iconify--mdi"
+    width="24"
+    height="24"
+    preserveAspectRatio="xMidYMid meet"
+    viewBox="0 0 24 24"
+  >
+    <path
+      d="M20 18v-4h-3v1h-2v-1H9v1H7v-1H4v4h16M6.33 8l-1.74 4H7v-1h2v1h6v-1h2v1h2.41l-1.74-4H6.33M9 5v1h6V5H9m12.84 7.61c.1.22.16.48.16.8V18c0 .53-.21 1-.6 1.41c-.4.4-.85.59-1.4.59H4c-.55 0-1-.19-1.4-.59C2.21 19 2 18.53 2 18v-4.59c0-.32.06-.58.16-.8L4.5 7.22C4.84 6.41 5.45 6 6.33 6H7V5c0-.55.18-1 .57-1.41C7.96 3.2 8.44 3 9 3h6c.56 0 1.04.2 1.43.59c.39.41.57.86.57 1.41v1h.67c.88 0 1.49.41 1.83 1.22l2.34 5.39z"
+      fill="currentColor"
+    ></path>
+  </svg>
+</template>
+
+==================== END: trustsign-frontend\src\components\icons\IconTooling.vue ====================
+
+
+==================== START: trustsign-frontend\src\router\index.js ====================
+import { createRouter, createWebHistory } from 'vue-router'
+import LoginView from '../views/LoginView.vue'
+import HomeView from '../views/HomeView.vue'
+import ContractEditor from '../views/ContractEditor.vue'
+import ProfileView from '../views/ProfileView.vue'
+import ContractDetail from '../views/ContractDetail.vue'
+import SocialView from '../views/SocialView.vue'
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    {
+      path: '/',
+      name: 'login',
+      component: LoginView
+    },
+    {
+      path: '/dashboard',
+      name: 'dashboard',
+      component: HomeView
+    },
+    {
+      path: '/admin',
+      name: 'admin',
+      component: () => import('../views/AdminDashboard.vue')
+    },
+    {
+      path: '/verify',
+      name: 'verify',
+      component: () => import('../views/VerifyView.vue')
+    },
+    {
+      path: '/contracts/create',
+      name: 'create-contract',
+      component: ContractEditor
+    },
+    {
+      path: '/profile',
+      name: 'profile',
+      component: ProfileView
+    },
+    {
+      path: '/contracts/detail/:id',
+      name: 'contract-detail',
+      component: ContractDetail
+    },
+    {
+      path: '/collaboration',
+      name: 'collaboration',
+      component: SocialView
+    }
+  ]
+})
+
+export default router
+==================== END: trustsign-frontend\src\router\index.js ====================
+
+
+==================== START: trustsign-frontend\src\views\AboutView.vue ====================
+<template>
+  <div class="about">
+    <h1>This is an about page</h1>
+  </div>
+</template>
+
+<style>
+@media (min-width: 1024px) {
+  .about {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+  }
+}
+</style>
+
+==================== END: trustsign-frontend\src\views\AboutView.vue ====================
+
+
+==================== START: trustsign-frontend\src\views\AdminDashboard.vue ====================
+<script setup>
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { DataLine, User, Files, Warning, Trophy } from '@element-plus/icons-vue'
+
+const router = useRouter()
+const user = ref({})
+const stats = ref({ status_dist: {} })
+const userList = ref([])
+const contractList = ref([])
+const activeTab = ref('overview')
+
+onMounted(() => {
+  const u = localStorage.getItem('user')
+  if (!u) return router.push('/')
+  user.value = JSON.parse(u)
+
+  if (!user.value.is_admin && user.value.username !== 'admin') {
+     ElMessage.warning('非管理员模式，仅供浏览')
+  }
+
+  fetchStats()
+})
+
+const fetchStats = async () => {
+  try {
+    const res = await fetch('/api/admin/stats', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_id: user.value.user_id })
+    })
+    if(res.ok) stats.value = await res.json()
+  } catch(e) {}
+}
+
+const loadUsers = async () => {
+  const res = await fetch('/api/admin/users', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_id: user.value.user_id })
+  })
+  userList.value = await res.json()
+}
+
+const loadContracts = async () => {
+  const res = await fetch('/api/admin/contracts', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_id: user.value.user_id })
+  })
+  contractList.value = await res.json()
+}
+
+const handleTabChange = (tab) => {
+  if(tab.paneName === 'users') loadUsers()
+  if(tab.paneName === 'contracts') loadContracts()
+}
+
+const viewContract = (id) => router.push(`/contracts/detail/${id}`)
+
+// 🔥 核心新功能：提升管理员
+const promoteUser = async (username) => {
+  await ElMessageBox.confirm(`确定要将 ${username} 设为管理员吗?`, '权限变更')
+  const res = await fetch('/api/admin/promote', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ username, secret_key: 'admin123' })
+  })
+  if (res.ok) {
+    ElMessage.success('操作成功')
+    loadUsers()
+  } else {
+    ElMessage.error('操作失败')
+  }
+}
+</script>
+
+<template>
+  <div class="admin-page">
+    <div class="sidebar">
+      <div class="logo">TrustSign Admin</div>
+      <el-menu default-active="1" background-color="#1f2d3d" text-color="#fff" active-text-color="#409EFF">
+        <el-menu-item index="1"><el-icon><DataLine /></el-icon>数据概览</el-menu-item>
+        <el-menu-item index="2" @click="router.push('/dashboard')"><el-icon><Files /></el-icon>返回前台</el-menu-item>
+      </el-menu>
+    </div>
+
+    <div class="main">
+      <div class="header">
+        <h2>系统管理后台</h2>
+        <div class="user-info">
+          <el-tag v-if="user.is_admin" type="danger">超级管理员</el-tag>
+          <span style="margin-left:10px">{{ user.username }}</span>
+        </div>
+      </div>
+
+      <el-tabs v-model="activeTab" class="content-tabs" @tab-click="handleTabChange">
+
+        <el-tab-pane label="数据概览" name="overview">
+          <div class="cards-row">
+            <el-card shadow="hover" class="stat-card">
+              <template #header>注册用户数</template>
+              <div class="big-num">{{ stats.total_users || 0 }}</div>
+            </el-card>
+            <el-card shadow="hover" class="stat-card">
+              <template #header>累计合同数</template>
+              <div class="big-num">{{ stats.total_contracts || 0 }}</div>
+            </el-card>
+            <el-card shadow="hover" class="stat-card green">
+              <template #header>已上链存证</template>
+              <div class="big-num">{{ stats.status_dist?.on_chain || 0 }}</div>
+            </el-card>
+            <el-card shadow="hover" class="stat-card red">
+              <template #header>异常/终止</template>
+              <div class="big-num">{{ stats.status_dist?.terminated || 0 }}</div>
+            </el-card>
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="用户管理" name="users">
+          <el-table :data="userList" stripe style="width: 100%">
+            <el-table-column prop="id" label="ID" width="80" />
+            <el-table-column prop="username" label="用户名" />
+            <el-table-column prop="company_name" label="企业名称" />
+            <el-table-column prop="public_id" label="商户号" />
+            <el-table-column label="身份">
+              <template #default="scope">
+                <el-tag v-if="scope.row.is_admin" type="danger">管理员</el-tag>
+                <el-tag v-else>普通用户</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作">
+              <template #default="scope">
+                <el-button
+                  v-if="!scope.row.is_admin"
+                  type="warning"
+                  size="small"
+                  :icon="Trophy"
+                  @click="promoteUser(scope.row.username)"
+                >
+                  设为管理员
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane label="合同审计" name="contracts">
+          <el-table :data="contractList" stripe style="width: 100%">
+            <el-table-column prop="id" label="ID" width="80" />
+            <el-table-column prop="title" label="标题" />
+            <el-table-column prop="owner" label="发起方" />
+            <el-table-column prop="partner" label="签署方" />
+            <el-table-column prop="status" label="当前状态">
+              <template #default="scope">
+                <el-tag size="small">{{ scope.row.status }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作">
+              <template #default="scope">
+                <el-button link type="primary" size="small" @click="viewContract(scope.row.id)">
+                  管控
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+      </el-tabs>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.admin-page { display: flex; height: 100vh; background: #f0f2f5; }
+.sidebar { width: 220px; background: #1f2d3d; color: white; display: flex; flex-direction: column; }
+.logo { height: 60px; line-height: 60px; text-align: center; font-size: 20px; font-weight: bold; background: #15202b; }
+.main { flex: 1; display: flex; flex-direction: column; }
+.header { height: 60px; background: white; padding: 0 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ddd; }
+.content-tabs { padding: 20px; flex: 1; overflow-y: auto; }
+.cards-row { display: flex; gap: 20px; margin-bottom: 20px; }
+.stat-card { flex: 1; text-align: center; }
+.big-num { font-size: 32px; font-weight: bold; margin-top: 10px; color: #409EFF; }
+.stat-card.green .big-num { color: #67C23A; }
+.stat-card.red .big-num { color: #F56C6C; }
+</style>
+==================== END: trustsign-frontend\src\views\AdminDashboard.vue ====================
+
+
+==================== START: trustsign-frontend\src\views\ContractDetail.vue ====================
+<script setup>
+import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  ArrowLeft, Download, EditPen, Document, UploadFilled,
+  Refresh, CircleCheck, Lock, Connection
+} from '@element-plus/icons-vue'
+
+const route = useRoute()
+const router = useRouter()
+const user = ref({})
+const contract = ref({})
+const attachments = ref([])
+const showSignModal = ref(false)
+const signLoading = ref(false)
+const signaturePad = ref(null)
+const isLoading = ref(false)
+let timer = null
+
+// 状态字典：映射后端状态到前端显示
+const statusMap = {
+  'draft': { text: '协商中', type: 'info', step: 0 },
+  'pending': { text: '定稿待签', type: 'warning', step: 1 },
+  'signed': { text: '签署完成', type: 'primary', step: 2 },
+  'on_chain': { text: '已生效', type: 'success', step: 3 },
+  'terminated': { text: '已终止', type: 'danger', step: 3 }
+}
+
+onMounted(() => {
+  const u = localStorage.getItem('user')
+  if(u) user.value = JSON.parse(u)
+  loadData()
+  timer = setInterval(() => { loadData(false) }, 3000)
+})
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+})
+
+const loadData = async (showLoading = false) => {
+  if(showLoading) isLoading.value = true
+  try {
+    const res = await fetch(`/api/contracts/${route.params.id}`)
+    const data = await res.json()
+    contract.value = data
+    attachments.value = data.files || []
+  } catch(e) {
+    console.error(e)
+  } finally {
+    if(showLoading) isLoading.value = false
+  }
+}
+
+// 手动刷新
+const handleManualRefresh = () => {
+  loadData(true)
+  ElMessage.success('状态已刷新')
+}
+
+const isMe = (uid) => uid === user.value.user_id
+const isCreator = computed(() => isMe(contract.value.user_id))
+const iHaveSigned = computed(() => {
+  if (isMe(contract.value.user_id)) return contract.value.party_a_signed
+  if (isMe(contract.value.partner_id)) return contract.value.party_b_signed
+  return false
+})
+
+const handleFinalize = async () => {
+  await ElMessageBox.confirm('定稿后内容将不可修改，确定要锁定吗？', '确认定稿', {
+    confirmButtonText: '确定锁定',
+    cancelButtonText: '再改改',
+    type: 'warning'
+  })
+  const res = await fetch('/api/contracts/finalize', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ contract_id: contract.value.id })
+  })
+  if (res.ok) {
+    ElMessage.success('合同已锁定，进入签署阶段')
+    loadData(true)
+  }
+}
+
+// 🔥 核心修复：提交签名增加异常捕获
+const submitSign = async () => {
+  const { isEmpty, data } = signaturePad.value.saveSignature()
+  if (isEmpty) return ElMessage.warning('请在空白区域手写签名')
+
+  signLoading.value = true
+  try {
+    const res = await fetch('/api/contracts/sign', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        contract_id: contract.value.id,
+        user_id: user.value.user_id,
+        signature: data
+      })
+    })
+
+    if (res.ok) {
+      ElMessage.success('签署成功')
+      showSignModal.value = false
+      loadData(true)
+    } else {
+      // 解析后端返回的错误信息（包括 500 错误）
+      let errMsg = '签署失败'
+      try {
+        const err = await res.json()
+        errMsg = err.error || errMsg
+      } catch (jsonErr) {
+        errMsg = "服务器内部错误 (500)，请检查后端日志"
+      }
+      ElMessage.error(errMsg)
+    }
+  } catch (e) {
+    ElMessage.error('网络请求失败: ' + e.message)
+  } finally {
+    signLoading.value = false
+  }
+}
+
+const uploadChain = async () => {
+  isLoading.value = true
+  try {
+    const res = await fetch('/api/contracts/upload_chain', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ contract_id: contract.value.id })
+    })
+    if (res.ok) {
+      ElMessage.success('存证成功，合同正式生效')
+      loadData(true)
+    }
+  } finally {
+    isLoading.value = false
+  }
+}
+
+const handleDownload = async () => {
+  const res = await fetch(`/api/contracts/download/${contract.value.id}`)
+  if (res.ok) {
+    const data = await res.json()
+    const fullUrl = `http://127.0.0.1:5000${data.url}`
+    window.open(fullUrl, '_blank')
+  } else {
+    ElMessage.error('证书文件尚未生成，请稍后')
+  }
+}
+
+const handleUploadSuccess = () => {
+  ElMessage.success('附件上传成功')
+  loadData(true)
+}
+
+const openSign = () => {
+  showSignModal.value = true
+  nextTick(() => {
+    if(signaturePad.value) {
+      signaturePad.value.resizeCanvas()
+    }
+  })
+}
+</script>
+
+<template>
+  <div class="workspace-layout">
+    <header class="top-nav">
+      <div class="nav-left">
+        <el-button link :icon="ArrowLeft" @click="router.back()" class="back-btn"></el-button>
+        <div class="contract-info">
+          <h1 class="title">{{ contract.title }}</h1>
+          <div class="meta">
+            <el-tag size="small" effect="plain">ID: {{ contract.id }}</el-tag>
+            <span class="sub-text">合作方 ID: {{ isCreator ? contract.partner_id : contract.user_id }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="nav-right">
+        <el-tag :type="statusMap[contract.status]?.type || 'info'" effect="dark" size="large">
+          {{ statusMap[contract.status]?.text || '加载中' }}
+        </el-tag>
+      </div>
+    </header>
+
+    <div class="main-body">
+      <div class="left-document">
+        <div class="paper-container">
+          <div class="paper-content ql-editor" v-html="contract.content"></div>
+        </div>
+      </div>
+
+      <div class="right-sidebar">
+
+        <div class="sidebar-card">
+          <div class="card-header">
+            <span class="card-title"><el-icon><Document /></el-icon> 附件管理</span>
+          </div>
+          <div class="card-body">
+            <el-upload
+              v-if="contract.status === 'draft'"
+              class="upload-box"
+              action="/api/contracts/upload_attachment"
+              :data="{ contract_id: contract.id }"
+              :show-file-list="false"
+              :on-success="handleUploadSuccess"
+              drag
+            >
+              <div class="upload-placeholder">
+                <el-icon class="upload-icon"><UploadFilled /></el-icon>
+                <span>上传附件 (Max 16MB)</span>
+              </div>
+            </el-upload>
+
+            <div class="file-list">
+              <div v-if="attachments.length === 0" class="empty-file">暂无附件</div>
+              <div v-for="f in attachments" :key="f.id" class="file-item">
+                <el-icon><Document /></el-icon>
+                <a :href="'http://127.0.0.1:5000'+f.url" target="_blank" class="file-link">{{ f.name }}</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar-card">
+          <div class="card-header">
+            <span class="card-title"><el-icon><EditPen /></el-icon> 签署流程</span>
+            <el-button link type="primary" size="small" :icon="Refresh" @click="handleManualRefresh">刷新</el-button>
+          </div>
+
+          <div class="card-body">
+            <el-steps direction="vertical" :active="statusMap[contract.status]?.step" finish-status="success">
+
+              <el-step title="双方定稿">
+                <template #description>
+                  <div class="step-content">
+                    <div class="check-row">
+                      <span>甲方确认</span>
+                      <el-icon :class="contract.status !== 'draft' ? 'success-text' : 'gray-text'">
+                        <CircleCheck />
+                      </el-icon>
+                    </div>
+                    <div class="check-row">
+                      <span>乙方确认</span>
+                      <el-icon :class="contract.status !== 'draft' ? 'success-text' : 'gray-text'">
+                        <CircleCheck />
+                      </el-icon>
+                    </div>
+
+                    <el-button
+                      v-if="contract.status === 'draft' && isCreator"
+                      type="warning"
+                      class="action-btn"
+                      :icon="Lock"
+                      @click="handleFinalize"
+                    >
+                      确认内容无误 (锁定)
+                    </el-button>
+
+                    <div v-if="contract.status === 'draft' && !isCreator" class="wait-text">
+                      等待发起人定稿...
+                    </div>
+                  </div>
+                </template>
+              </el-step>
+
+              <el-step title="区块链签署">
+                <template #description>
+                  <div class="step-content">
+                    <div v-if="contract.status === 'pending'">
+                      <el-button
+                        v-if="!iHaveSigned"
+                        type="success"
+                        class="action-btn"
+                        @click="openSign"
+                      >
+                        立即签署
+                      </el-button>
+                      <el-button v-else type="success" disabled plain class="action-btn">
+                        <el-icon><CircleCheck /></el-icon> 您已签署
+                      </el-button>
+                    </div>
+                    <div class="sign-status" v-if="contract.status === 'pending'">
+                      <small>{{ iHaveSigned ? '等待对方签署...' : '请您签署合同' }}</small>
+                    </div>
+                  </div>
+                </template>
+              </el-step>
+
+              <el-step title="合同生效">
+                <template #description>
+                  <div class="step-content" v-if="contract.status === 'signed' || contract.status === 'on_chain'">
+                    <div class="success-banner">
+                      <el-icon><CircleCheck /></el-icon> 合同已生效
+                    </div>
+
+                    <el-button
+                      v-if="contract.status === 'signed'"
+                      type="primary"
+                      class="action-btn"
+                      :loading="isLoading"
+                      :icon="Connection"
+                      @click="uploadChain"
+                    >
+                      一键上链存证
+                    </el-button>
+
+                    <el-button
+                      v-if="contract.status === 'on_chain'"
+                      class="black-btn action-btn"
+                      :icon="Download"
+                      @click="handleDownload"
+                    >
+                      下载 PDF 存证证书
+                    </el-button>
+
+                    <div v-if="contract.tx_hash" class="chain-id">
+                      Chain ID: {{ contract.tx_hash.substring(0, 10) }}...
+                    </div>
+                  </div>
+                </template>
+              </el-step>
+
+            </el-steps>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <el-dialog
+      v-model="showSignModal"
+      title="请在下方区域手写签名"
+      width="600px"
+      destroy-on-close
+      append-to-body
+    >
+      <div class="sign-board-wrapper">
+        <VueSignaturePad
+          width="100%"
+          height="300px"
+          ref="signaturePad"
+          :options="{ penColor: '#000', backgroundColor: '#fff' }"
+        />
+      </div>
+      <div class="sign-tip">请使用鼠标或触控板书写，书写内容将具有法律效力</div>
+      <template #footer>
+        <el-button @click="signaturePad.undoSignature()">撤销重写</el-button>
+        <el-button type="primary" :loading="signLoading" @click="submitSign">确认提交</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+/* 全局布局 */
+.workspace-layout { display: flex; flex-direction: column; height: 100vh; background: #f5f7fa; }
+
+/* 顶部导航 */
+.top-nav {
+  height: 64px; background: white; border-bottom: 1px solid #e4e7ed;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 24px; flex-shrink: 0; box-shadow: 0 1px 4px rgba(0,21,41,0.08);
+}
+.nav-left { display: flex; align-items: center; gap: 16px; }
+.back-btn { font-size: 18px; }
+.contract-info .title { font-size: 18px; font-weight: 600; margin: 0; line-height: 1.2; }
+.contract-info .meta { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.sub-text { font-size: 12px; color: #909399; }
+
+/* 主体区域 */
+.main-body { flex: 1; display: flex; overflow: hidden; padding: 20px; gap: 20px; }
+
+/* 左侧文档 */
+.left-document { flex: 1; overflow-y: auto; display: flex; justify-content: center; }
+.paper-container {
+  width: 100%; max-width: 800px; background: white; min-height: 100%;
+  padding: 40px; box-shadow: 0 2px 12px 0 rgba(0,0,0,0.05); border-radius: 4px;
+}
+.paper-content { font-family: 'Songti SC', serif; line-height: 1.8; color: #333; }
+
+/* 右侧侧边栏 */
+.right-sidebar { width: 320px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+
+/* 卡片通用样式 */
+.sidebar-card { background: white; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); overflow: hidden; }
+.card-header { padding: 12px 16px; border-bottom: 1px solid #f0f2f5; display: flex; justify-content: space-between; align-items: center; }
+.card-title { font-weight: 600; font-size: 14px; color: #303133; display: flex; align-items: center; gap: 6px; }
+.card-body { padding: 16px; }
+
+/* 附件样式 */
+.upload-box :deep(.el-upload-dragger) {
+  padding: 20px 10px;
+  border: 1px dashed #409EFF;
+  background-color: #ecf5ff;
+  border-radius: 4px;
+}
+.upload-placeholder { display: flex; flex-direction: column; align-items: center; color: #409EFF; font-size: 13px; }
+.upload-icon { font-size: 20px; margin-bottom: 5px; }
+.file-list { margin-top: 15px; }
+.empty-file { text-align: center; color: #c0c4cc; font-size: 12px; padding: 10px 0; }
+.file-item { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-bottom: 8px; }
+.file-link { color: #606266; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-link:hover { color: #409EFF; text-decoration: underline; }
+
+/* 签署流程样式 */
+.step-content { margin-top: 10px; margin-bottom: 20px; }
+.check-row { display: flex; justify-content: space-between; font-size: 13px; color: #606266; margin-bottom: 6px; }
+.success-text { color: #67C23A; }
+.gray-text { color: #DCDFE6; }
+.action-btn { width: 100%; margin-top: 10px; font-weight: 500; }
+.wait-text { font-size: 12px; color: #909399; margin-top: 8px; text-align: center; }
+.sign-status { text-align: center; color: #909399; margin-top: 5px; }
+
+/* 结果样式 */
+.success-banner { color: #67C23A; font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 5px; margin-bottom: 5px; }
+.black-btn { background-color: #1a1a1a; border-color: #1a1a1a; color: white; }
+.black-btn:hover { background-color: #333; border-color: #333; color: white; }
+.chain-id { font-family: monospace; font-size: 10px; color: #909399; margin-top: 8px; word-break: break-all; text-align: center; }
+
+/* 签名板样式 */
+.sign-board-wrapper { border: 2px dashed #dcdfe6; border-radius: 4px; overflow: hidden; background: #fff; }
+.sign-tip { text-align: center; font-size: 12px; color: #909399; margin-top: 10px; }
+</style>
+==================== END: trustsign-frontend\src\views\ContractDetail.vue ====================
+
+
+==================== START: trustsign-frontend\src\views\ContractEditor.vue ====================
+<script setup>
+import { ref, reactive, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { ArrowLeft, Search, UserFilled } from '@element-plus/icons-vue'
+
+const router = useRouter()
+const route = useRoute()
+
+// 🔒 物理隔离：我的信息 vs 对方信息
+const myInfo = ref({})
+const targetPartner = ref(null)
+
+const isLoading = ref(false)
+const searchInput = ref('')
+const isEditMode = ref(false)
+const contractId = ref(null)
+
+const form = reactive({
+  title: '',
+  content: '',
+  partner_id: null
+})
+
+onMounted(async () => {
+  // 1. 严格加载“我”的信息
+  const cached = localStorage.getItem('user')
+  if (cached) {
+    myInfo.value = JSON.parse(cached)
+  } else {
+    router.push('/')
+    return
+  }
+
+  // 2. 检查是“新建”还是“修改”
+  if (route.query.id) {
+    isEditMode.value = true
+    contractId.value = route.query.id
+    await loadContractData(route.query.id)
+  }
+
+  // 3. 检查是否有预设伙伴（从社交跳转）
+  if (route.query.partner_id) {
+    form.partner_id = parseInt(route.query.partner_id)
+    targetPartner.value = { name: '指定合作伙伴 (ID已填)', id: form.partner_id }
+  }
+})
+
+// 加载旧数据
+const loadContractData = async (id) => {
+  try {
+    const res = await fetch(`/api/contracts/${id}`)
+    const data = await res.json()
+    form.title = data.title
+    form.content = data.content
+    form.partner_id = data.partner_id
+
+    // 如果有伙伴，简单回显
+    if (data.partner_id) {
+        targetPartner.value = { name: '已绑定签署方', id: data.partner_id }
+    }
+  } catch (e) {
+    ElMessage.error('加载失败')
+  }
+}
+
+// 🔍 搜索逻辑：结果只给 targetPartner，绝不碰 myInfo
+const performSearch = async () => {
+  if (!searchInput.value) return
+  try {
+    const res = await fetch('/api/social/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: searchInput.value,
+        user_id: myInfo.value.user_id
+      })
+    })
+    const data = await res.json()
+    if (res.ok) {
+      // ✅ 只更新搜索结果变量
+      targetPartner.value = {
+        id: data.id,
+        name: data.company_name || data.username,
+        pid: data.public_id
+      }
+    } else {
+      ElMessage.error(data.error)
+    }
+  } catch (e) {
+    ElMessage.error('搜索错误')
+  }
+}
+
+const confirmPartner = () => {
+  if (targetPartner.value) {
+    form.partner_id = targetPartner.value.id
+    ElMessage.success('已指定: ' + targetPartner.value.name)
+  }
+}
+
+const handleSave = async () => {
+  if (!form.title || !form.content) return ElMessage.warning('内容不完整')
+
+  isLoading.value = true
+  // 智能切换接口：修改调 /update，新建调 /create
+  const endpoint = isEditMode.value ? '/api/contracts/update' : '/api/contracts/create'
+
+  const payload = {
+    user_id: myInfo.value.user_id, // 🔒 铁钉：操作人永远是我
+    contract_id: contractId.value, // 更新时需要
+    title: form.title,
+    content: form.content,
+    partner_id: form.partner_id
+  }
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    })
+    const data = await res.json()
+
+    if (res.ok) {
+      ElMessage.success('保存成功')
+      // 保存后跳去详情页
+      const targetId = isEditMode.value ? contractId.value : data.contract_id
+      router.push(`/contracts/detail/${targetId}`)
+    } else {
+      ElMessage.error(data.error || '保存失败')
+    }
+  } catch(e) {
+    ElMessage.error('网络错误')
+  } finally {
+    isLoading.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="page">
+    <div class="header">
+      <el-button link :icon="ArrowLeft" @click="router.back()">返回</el-button>
+      <h3>{{ isEditMode ? '修改合同' : '起草合同' }}</h3>
+      <el-tag type="info">操作员: {{ myInfo.username }}</el-tag>
+    </div>
+
+    <div class="container">
+      <el-form label-position="top">
+        <el-form-item label="合同标题">
+          <el-input v-model="form.title" size="large" placeholder="请输入合同名称" />
+        </el-form-item>
+
+        <el-form-item label="签署方 (乙方)">
+          <div class="partner-box">
+             <div v-if="!targetPartner" style="display:flex; gap:10px; width:100%">
+               <el-input v-model="searchInput" placeholder="请输入对方商户号 (TS-xxxx)" />
+               <el-button @click="performSearch" :icon="Search">查找</el-button>
+             </div>
+
+             <div v-else class="selected-partner">
+               <el-icon><UserFilled /></el-icon>
+               <span>{{ targetPartner.name }}</span>
+               <el-button type="danger" link size="small" @click="targetPartner=null; form.partner_id=null">更换</el-button>
+             </div>
+
+             <el-button v-if="targetPartner && !form.partner_id" type="primary" size="small" @click="confirmPartner" style="margin-top:10px">确认指定</el-button>
+          </div>
+        </el-form-item>
+
+        <el-form-item label="正文条款">
+          <div style="height: 400px; border:1px solid #ccc">
+             <QuillEditor v-model:content="form.content" contentType="html" theme="snow" />
+          </div>
+        </el-form-item>
+      </el-form>
+
+      <div class="actions">
+         <el-button size="large" @click="router.back()">取消</el-button>
+         <el-button type="primary" size="large" :loading="isLoading" @click="handleSave">保存合同</el-button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.page { background: #f5f7fa; min-height: 100vh; padding: 20px; }
+.header { background: white; padding: 15px 20px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.container { background: white; padding: 30px; border-radius: 8px; max-width: 900px; margin: 0 auto; }
+.partner-box { background: #f9f9f9; padding: 15px; border-radius: 4px; border: 1px dashed #ddd; }
+.selected-partner { display: flex; align-items: center; gap: 10px; font-weight: bold; color: #409EFF; }
+.actions { margin-top: 30px; display: flex; justify-content: flex-end; gap: 15px; }
+</style>
+==================== END: trustsign-frontend\src\views\ContractEditor.vue ====================
+
+
+==================== START: trustsign-frontend\src\views\HomeView.vue ====================
+<script setup>
+import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { useRouter } from 'vue-router'
+import {
+  Document, Plus, Monitor, Search, CopyDocument, SwitchButton,
+  User as UserIcon, ChatDotRound, Setting, Tickets, Timer,
+  Finished, Refresh
+} from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+
+const router = useRouter()
+const user = ref({})
+const rawContractList = ref([])
+const stats = ref({ total: 0, pending: 0, signed: 0, active: 0 })
+const isLoading = ref(false)
+const searchQuery = ref('')
+const statusFilter = ref('')
+let timer = null // 定义定时器变量
+
+onMounted(() => {
+  const userData = localStorage.getItem('user')
+  if (!userData) {
+    router.push('/')
+    return
+  }
+  user.value = JSON.parse(userData)
+  fetchContracts()
+
+  // 🔥 新增：每 3 秒自动刷新一次列表，保证收到新合同
+  timer = setInterval(fetchContracts, 3000)
+})
+
+// 🔥 新增：页面销毁时清除定时器，防止报错
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+})
+
+const fetchContracts = async () => {
+  // 注意：后台轮询时不要每次都让表格转圈加载，体验不好
+  // 只有第一次加载或手动刷新时显示 loading
+  if (rawContractList.value.length === 0) isLoading.value = true
+
+  try {
+    const res = await fetch('/api/contracts/list', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: user.value.user_id })
+    })
+    const data = await res.json()
+    rawContractList.value = data.contracts
+    if(data.stats) stats.value = data.stats
+  } catch (error) {
+    // 轮询失败不弹窗打扰用户，除非是手动调试
+    console.error('获取列表失败')
+  } finally {
+    isLoading.value = false
+  }
+}
+
+// 手动刷新按钮触发的方法
+const handleManualRefresh = () => {
+  isLoading.value = true // 手动点击时显示加载动画
+  fetchContracts()
+  ElMessage.success('已刷新最新数据')
+}
+
+const filteredContracts = computed(() => {
+  return rawContractList.value.filter(item => {
+    const matchQuery = item.title.toLowerCase().includes(searchQuery.value.toLowerCase())
+    const matchStatus = statusFilter.value ? item.status === statusFilter.value : true
+    return matchQuery && matchStatus
+  })
+})
+
+const copyUserId = () => {
+  navigator.clipboard.writeText(user.value.public_id)
+  ElMessage.success('已复制商户号: ' + user.value.public_id)
+}
+
+const handleLogout = () => {
+  ElMessageBox.confirm('确定退出吗?', '提示').then(() => {
+    localStorage.clear()
+    router.replace('/')
+  })
+}
+
+const getStatusTag = (status) => {
+  const map = { 'draft': 'info', 'pending': 'warning', 'signed': 'primary', 'on_chain': 'success', 'terminated': 'danger', 'fulfilled': 'success' }
+  return map[status] || ''
+}
+const getStatusText = (status) => {
+  const map = { 'draft': '草稿', 'pending': '待签署', 'signed': '已签署', 'on_chain': '生效中', 'terminated': '已终止', 'fulfilled': '已履行' }
+  return map[status] || status
+}
+</script>
+
+<template>
+  <el-container class="layout-container">
+    <el-aside width="220px" class="sidebar">
+      <div class="logo-area">
+        <div class="logo-icon">TS</div>
+        <span class="logo-text">TrustSign</span>
+      </div>
+      <el-menu default-active="1" class="custom-menu" background-color="#001529" text-color="#a6adb4" active-text-color="#fff">
+        <el-menu-item index="1" @click="router.push('/dashboard')">
+          <el-icon><Document /></el-icon> <span>合同管理</span>
+        </el-menu-item>
+        <el-menu-item index="2" @click="router.push('/collaboration')">
+          <el-icon><ChatDotRound /></el-icon> <span>协同工作台</span>
+        </el-menu-item>
+        <el-menu-item index="3" @click="router.push('/verify')">
+          <el-icon><Monitor /></el-icon> <span>验真中心</span>
+        </el-menu-item>
+
+        <el-menu-item v-if="user.is_admin" index="4" @click="router.push('/admin')" style="color: #F56C6C;">
+          <el-icon><Setting /></el-icon> <span>系统管理后台</span>
+        </el-menu-item>
+      </el-menu>
+    </el-aside>
+
+    <el-container>
+      <el-header class="header">
+        <div class="breadcrumb">工作台 / 仪表盘</div>
+        <div class="header-right">
+          <el-button class="id-btn" text @click="copyUserId">
+            ID: {{ user.public_id }}
+            <el-icon class="el-icon--right"><CopyDocument /></el-icon>
+          </el-button>
+
+          <el-dropdown trigger="click">
+            <div class="avatar-wrapper">
+              <el-avatar :size="32" style="background:#409EFF">{{ user.username?.charAt(0).toUpperCase() }}</el-avatar>
+              <span class="username">{{ user.username }}</span>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item :icon="UserIcon" @click="router.push('/profile')">企业中心</el-dropdown-item>
+                <el-dropdown-item v-if="user.is_admin" :icon="Setting" @click="router.push('/admin')">进入后台</el-dropdown-item>
+                <el-dropdown-item divided :icon="SwitchButton" @click="handleLogout">退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </el-header>
+
+      <el-main class="main-content">
+        <div class="stats-row">
+          <div class="stat-card blue">
+            <div class="stat-icon"><el-icon><Tickets /></el-icon></div>
+            <div class="stat-info">
+              <div class="stat-num">{{ stats.total }}</div>
+              <div class="stat-label">我的合同总数</div>
+            </div>
+          </div>
+          <div class="stat-card orange">
+            <div class="stat-icon"><el-icon><Timer /></el-icon></div>
+            <div class="stat-info">
+              <div class="stat-num">{{ stats.pending }}</div>
+              <div class="stat-label">待我签署/定稿</div>
+            </div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-icon"><el-icon><Finished /></el-icon></div>
+            <div class="stat-info">
+              <div class="stat-num">{{ stats.active }}</div>
+              <div class="stat-label">生效执行中</div>
+            </div>
+          </div>
+          <div class="stat-card purple" @click="router.push('/contracts/create')" style="cursor:pointer">
+            <div class="stat-icon"><el-icon><Plus /></el-icon></div>
+            <div class="stat-info">
+              <div class="stat-label" style="font-size:16px; font-weight:bold">发起新签约</div>
+              <div class="stat-label">点击立即起草</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="left-filters">
+            <el-input v-model="searchQuery" placeholder="搜索标题..." :prefix-icon="Search" style="width: 240px" />
+            <el-select v-model="statusFilter" placeholder="状态筛选" clearable style="width: 120px; margin-left: 10px">
+              <el-option label="待签署" value="pending" />
+              <el-option label="生效中" value="on_chain" />
+              <el-option label="已签署" value="signed" />
+            </el-select>
+            <el-button :icon="Refresh" circle style="margin-left: 10px;" @click="handleManualRefresh" title="刷新列表"></el-button>
+          </div>
+          <el-button type="primary" :icon="Plus" @click="router.push('/contracts/create')">起草合同</el-button>
+        </div>
+
+        <el-card shadow="never" class="table-card">
+          <el-table :data="filteredContracts" style="width: 100%" v-loading="isLoading" empty-text="暂无合同数据">
+            <el-table-column prop="id" label="ID" width="80" />
+            <el-table-column prop="title" label="合同标题" min-width="200">
+               <template #default="scope">
+                 <span style="font-weight:500">{{ scope.row.title }}</span>
+               </template>
+            </el-table-column>
+            <el-table-column label="我的角色" width="120">
+              <template #default="scope">
+                <el-tag effect="plain" :type="scope.row.role.includes('甲方') ? '' : 'warning'">{{ scope.row.role }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="120">
+              <template #default="scope">
+                 <el-tag :type="getStatusTag(scope.row.status)" effect="dark">{{ getStatusText(scope.row.status) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="created_at" label="创建时间" width="160" />
+            <el-table-column label="操作" width="120" fixed="right">
+              <template #default="scope">
+                <el-button link type="primary" @click="router.push(`/contracts/detail/${scope.row.id}`)">查看详情</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-card>
+      </el-main>
+    </el-container>
+  </el-container>
+</template>
+
+<style scoped>
+.layout-container { height: 100vh; }
+.sidebar { background-color: #001529; color: white; }
+.logo-area { height: 60px; display: flex; align-items: center; justify-content: center; gap: 10px; border-bottom: 1px solid #002140; }
+.logo-icon { width: 32px; height: 32px; background: #409EFF; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+.logo-text { font-size: 18px; font-weight: 600; }
+.custom-menu { border: none; }
+.header { background: white; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; }
+.header-right { display: flex; align-items: center; gap: 20px; }
+.id-btn { font-family: monospace; color: #666; }
+.avatar-wrapper { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.main-content { background-color: #f0f2f5; padding: 24px; }
+
+/* 统计卡片样式 */
+.stats-row { display: flex; gap: 20px; margin-bottom: 24px; }
+.stat-card { flex: 1; background: white; border-radius: 8px; padding: 20px; display: flex; align-items: center; gap: 15px; box-shadow: 0 2px 12px 0 rgba(0,0,0,0.05); transition: transform 0.2s; }
+.stat-card:hover { transform: translateY(-3px); }
+.stat-icon { width: 50px; height: 50px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: white; }
+.stat-card.blue .stat-icon { background: #409EFF; }
+.stat-card.orange .stat-icon { background: #E6A23C; }
+.stat-card.green .stat-icon { background: #67C23A; }
+.stat-card.purple .stat-icon { background: #909399; }
+.stat-num { font-size: 24px; font-weight: bold; color: #303133; }
+.stat-label { font-size: 13px; color: #909399; margin-top: 2px; }
+
+.filter-bar { display: flex; justify-content: space-between; margin-bottom: 16px; background: white; padding: 16px; border-radius: 8px; }
+.table-card { border-radius: 8px; border: none; }
+</style>
+==================== END: trustsign-frontend\src\views\HomeView.vue ====================
+
+
+==================== START: trustsign-frontend\src\views\LoginView.vue ====================
+<script setup>
+import { ref, reactive, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { User, Lock } from '@element-plus/icons-vue'
+
+const router = useRouter()
+const isRegister = ref(false)
+const isLoading = ref(false)
+
+const form = reactive({
+  username: '',
+  password: ''
+})
+
+onMounted(() => {
+  // 🧨 强制清空缓存，防止账号串号或残留旧权限
+  localStorage.clear()
+  sessionStorage.clear()
+  console.log('缓存已强制清理，准备登录新用户')
+})
+
+const handleSubmit = async () => {
+  if (!form.username || !form.password) {
+    ElMessage.warning('请输入账号和密码')
+    return
+  }
+
+  isLoading.value = true
+  const endpoint = isRegister.value ? '/api/auth/register' : '/api/auth/login'
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(form)
+    })
+
+    const data = await res.json()
+
+    if (res.ok) {
+      ElMessage.success(isRegister.value ? '注册成功' : '登录成功')
+
+      // 📦 重新构建用户数据包，确保 is_admin 被保存
+      // 注意：如果数据库里是 0，这里保存的就是 0 (False)
+      // 如果数据库里是 1，这里保存的就是 1 (True)
+      const userData = {
+        user_id: data.user_id || data.id,
+        username: data.username,
+        public_id: data.public_id,
+        company_name: data.company_name,
+        wallet_address: data.wallet_address || data.bound_wallet,
+        is_admin: data.is_admin // 🔥 关键：后端传回来的权限标记
+      }
+
+      // 🔒 存入本地存储
+      localStorage.setItem('user', JSON.stringify(userData))
+
+      // 强制跳转
+      setTimeout(() => {
+        router.push('/dashboard')
+      }, 500)
+    } else {
+      ElMessage.error(data.error || '操作失败')
+    }
+  } catch (error) {
+    ElMessage.error('无法连接服务器，请检查后端是否启动')
+  } finally {
+    isLoading.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="login-container">
+    <div class="login-card">
+      <div class="header">
+        <h1>TrustSign</h1>
+        <p>区块链电子合同平台</p>
+      </div>
+      <div class="form-box">
+        <el-input
+          v-model="form.username"
+          size="large"
+          :prefix-icon="User"
+          placeholder="用户名"
+        />
+        <el-input
+          v-model="form.password"
+          size="large"
+          :prefix-icon="Lock"
+          type="password"
+          placeholder="密码"
+          style="margin-top: 15px;"
+          @keyup.enter="handleSubmit"
+        />
+
+        <el-button
+          type="primary"
+          size="large"
+          style="width: 100%; margin-top: 20px;"
+          :loading="isLoading"
+          @click="handleSubmit"
+        >
+          {{ isRegister ? '注册并绑定钱包' : '登录' }}
+        </el-button>
+
+        <div class="links">
+          <el-link type="primary" @click="isRegister = !isRegister">
+            {{ isRegister ? '已有账号？去登录' : '没有账号？去注册' }}
+          </el-link>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.login-container {
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #2d3a4b;
+}
+.login-card {
+  width: 400px;
+  padding: 40px;
+  background: white;
+  border-radius: 8px;
+  text-align: center;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+}
+.header h1 { margin: 0; color: #333; }
+.header p { color: #888; margin-bottom: 30px; }
+.links { margin-top: 15px; }
+</style>
+==================== END: trustsign-frontend\src\views\LoginView.vue ====================
+
+
+==================== START: trustsign-frontend\src\views\ProfileView.vue ====================
+<script setup>
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { User, OfficeBuilding, Wallet, Key } from '@element-plus/icons-vue'
+
+const router = useRouter()
+const user = ref({})
+const form = ref({
+  company_name: ''
+})
+const isEditing = ref(false)
+
+onMounted(() => {
+  const userData = localStorage.getItem('user')
+  if (userData) {
+    user.value = JSON.parse(userData)
+    form.value.company_name = user.value.company_name || user.value.username
+  }
+})
+
+const copyId = () => {
+  navigator.clipboard.writeText(user.value.public_id)
+  ElMessage.success('商户号已复制')
+}
+
+const handleSave = async () => {
+  try {
+    const res = await fetch('/api/auth/update_profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_id: user.value.user_id,
+        company_name: form.value.company_name
+      })
+    })
+
+    if (res.ok) {
+      ElMessage.success('保存成功')
+      isEditing.value = false
+      // 更新本地存储
+      user.value.company_name = form.value.company_name
+      localStorage.setItem('user', JSON.stringify(user.value))
+    }
+  } catch (e) {
+    ElMessage.error('保存失败')
+  }
+}
+</script>
+
+<template>
+  <div class="profile-container">
+    <el-card class="profile-card">
+      <template #header>
+        <div class="card-header">
+          <span>🏢 企业/个人中心</span>
+          <el-button link @click="router.back()">返回工作台</el-button>
+        </div>
+      </template>
+
+      <div class="info-section">
+        <div class="avatar-box">
+          <el-avatar :size="80" style="background:#409EFF; font-size:30px">
+            {{ user.username?.charAt(0).toUpperCase() }}
+          </el-avatar>
+          <h2 class="company-title">{{ user.company_name || '未设置企业名称' }}</h2>
+          <el-tag type="info">账号: {{ user.username }}</el-tag>
+        </div>
+
+        <el-divider />
+
+        <el-descriptions title="账户详情" :column="1" border>
+          <el-descriptions-item>
+            <template #label><div class="cell-item"><el-icon><Key /></el-icon> 商户ID (Public ID)</div></template>
+            <span class="code-font">{{ user.public_id }}</span>
+            <el-button link type="primary" size="small" @click="copyId" style="margin-left:10px">复制</el-button>
+          </el-descriptions-item>
+
+          <el-descriptions-item>
+            <template #label><div class="cell-item"><el-icon><Wallet /></el-icon> 绑定的钱包地址</div></template>
+            <span class="code-font">{{ user.wallet_address }}</span>
+          </el-descriptions-item>
+
+          <el-descriptions-item>
+            <template #label><div class="cell-item"><el-icon><OfficeBuilding /></el-icon> 企业全称</div></template>
+            <div v-if="!isEditing">
+              {{ user.company_name }}
+              <el-button link type="primary" size="small" @click="isEditing = true">修改</el-button>
+            </div>
+            <div v-else class="edit-row">
+              <el-input v-model="form.company_name" size="small" style="width:200px" />
+              <el-button type="success" size="small" @click="handleSave">保存</el-button>
+              <el-button link size="small" @click="isEditing = false">取消</el-button>
+            </div>
+          </el-descriptions-item>
+        </el-descriptions>
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<style scoped>
+.profile-container { padding: 40px; display: flex; justify-content: center; background: #f0f2f5; height: 100vh; }
+.profile-card { width: 800px; }
+.card-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+.avatar-box { text-align: center; margin-bottom: 30px; }
+.company-title { margin: 15px 0 5px; color: #303133; }
+.cell-item { display: flex; align-items: center; gap: 5px; }
+.code-font { font-family: monospace; color: #666; background: #f4f4f5; padding: 2px 6px; border-radius: 4px; }
+.edit-row { display: flex; gap: 10px; align-items: center; }
+</style>
+==================== END: trustsign-frontend\src\views\ProfileView.vue ====================
+
+
+==================== START: trustsign-frontend\src\views\SocialView.vue ====================
+
+<script setup>
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { Search, Plus, DocumentAdd, UserFilled, Check, Close } from '@element-plus/icons-vue'
+
+const router = useRouter()
+const currentUser = ref({})
+const activeFriend = ref(null)
+const contacts = ref([])
+const newRequests = ref([])
+const messages = ref([])
+const inputText = ref('')
+const chatBodyRef = ref(null)
+
+// 弹窗状态
+const showAddModal = ref(false)
+const searchId = ref('')
+const searchResult = ref(null)
+const greetingText = ref('你好，我想与贵司建立业务合作。')
+
+let timer = null
+
+onMounted(() => {
+  const u = localStorage.getItem('user')
+  if(u) currentUser.value = JSON.parse(u)
+  loadData()
+  timer = setInterval(refreshChat, 2000) // 2秒轮询一次，保证消息即时
+})
+
+onUnmounted(() => clearInterval(timer))
+
+const loadData = async () => {
+  try {
+    const res = await fetch('/api/social/contacts', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_id: currentUser.value.user_id })
+    })
+    const data = await res.json()
+    contacts.value = data.contacts
+    newRequests.value = data.new_requests
+  } catch(e){}
+}
+
+const refreshChat = async () => {
+  loadData() // 刷新列表状态
+  if(activeFriend.value) {
+    const res = await fetch('/api/social/chat/history', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        user_id: currentUser.value.user_id,
+        friend_id: activeFriend.value.friend_id
+      })
+    })
+    const newMsgs = await res.json()
+    if(newMsgs.length > messages.value.length) {
+      messages.value = newMsgs
+      scrollToBottom()
+    }
+  }
+}
+
+const selectFriend = (friend) => {
+  activeFriend.value = friend
+  messages.value = []
+  refreshChat()
+}
+
+const sendMessage = async () => {
+  if(!inputText.value.trim()) return
+  const txt = inputText.value
+  inputText.value = ''
+
+  await fetch('/api/social/chat/send', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      sender_id: currentUser.value.user_id,
+      receiver_id: activeFriend.value.friend_id,
+      content: txt
+    })
+  })
+  refreshChat()
+}
+
+const scrollToBottom = () => {
+  nextTick(() => {
+    if(chatBodyRef.value) chatBodyRef.value.scrollTop = chatBodyRef.value.scrollHeight
+  })
+}
+
+// 搜索商户
+const handleSearch = async () => {
+  if(!searchId.value) return
+  const res = await fetch('/api/social/search', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ query: searchId.value, user_id: currentUser.value.user_id })
+  })
+  const data = await res.json()
+  if(res.ok) searchResult.value = data
+  else { searchResult.value = null; ElMessage.error(data.error) }
+}
+
+const sendRequest = async () => {
+  await fetch('/api/social/request/add', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      requester_id: currentUser.value.user_id,
+      receiver_id: searchResult.value.id,
+      greeting: greetingText.value
+    })
+  })
+  ElMessage.success('申请已发送')
+  showAddModal.value = false
+}
+
+const handleReq = async (id, action) => {
+  await fetch('/api/social/request/handle', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ request_id: id, action })
+  })
+  loadData()
+}
+
+// 核心跳转：带参数去起草合同
+const goToCreateContract = () => {
+  router.push(`/contracts/create?partner_id=${activeFriend.value.friend_id}`)
+}
+</script>
+
+<template>
+  <div class="layout">
+    <div class="sidebar">
+      <div class="header-btn">
+        <el-button type="primary" style="width:100%" :icon="Plus" @click="showAddModal=true">添加新的合作伙伴</el-button>
+      </div>
+
+      <div v-if="newRequests.length > 0" class="req-box">
+        <div class="sub-title">新的合作申请</div>
+        <div v-for="req in newRequests" :key="req.request_id" class="req-item">
+          <div class="info">
+            <div class="name">{{ req.requester_name }}</div>
+            <div class="greet">{{ req.greeting }}</div>
+          </div>
+          <div class="btns">
+            <el-button size="small" circle type="success" :icon="Check" @click="handleReq(req.request_id, 'accept')" />
+            <el-button size="small" circle type="danger" :icon="Close" @click="handleReq(req.request_id, 'reject')" />
+          </div>
+        </div>
+      </div>
+
+      <div class="list-box">
+        <div
+          v-for="c in contacts"
+          :key="c.friend_id"
+          class="contact-item"
+          :class="{ active: activeFriend?.friend_id === c.friend_id }"
+          @click="selectFriend(c)"
+        >
+          <el-avatar shape="square" :size="40" style="background:#409EFF">{{ c.name[0] }}</el-avatar>
+          <div class="c-detail">
+            <div class="c-row">
+              <span class="c-name">{{ c.name }}</span>
+              <span class="c-time">{{ c.last_time }}</span>
+            </div>
+            <div class="c-msg">{{ c.last_msg }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-area">
+      <template v-if="activeFriend">
+        <div class="top-bar">
+          <span class="t-name">{{ activeFriend.name }}</span>
+          <span class="t-id">ID: {{ activeFriend.public_id }}</span>
+        </div>
+
+        <div class="chat-content" ref="chatBodyRef">
+          <div v-for="msg in messages" :key="msg.id" :class="['msg-row', msg.is_me ? 'me' : 'other']">
+            <el-avatar :size="32">{{ msg.is_me ? '我' : activeFriend.name[0] }}</el-avatar>
+            <div class="bubble">{{ msg.content }}</div>
+          </div>
+        </div>
+
+        <div class="input-area">
+          <div class="tools">
+             <el-tooltip content="为此伙伴起草合同"><el-button type="primary" size="small" :icon="DocumentAdd" @click="goToCreateContract">起草合同</el-button></el-tooltip>
+          </div>
+          <textarea v-model="inputText" @keyup.enter="sendMessage" placeholder="按 Enter 发送消息..."></textarea>
+          <el-button class="send-btn" size="small" @click="sendMessage">发送</el-button>
+        </div>
+      </template>
+      <div v-else class="empty">
+        请选择左侧合作伙伴进行沟通
+      </div>
+    </div>
+
+    <el-dialog v-model="showAddModal" title="添加合作伙伴" width="400px">
+      <el-input v-model="searchId" placeholder="输入商户ID (TS-xxxx)" :prefix-icon="Search">
+        <template #append><el-button @click="handleSearch">查找</el-button></template>
+      </el-input>
+      <div v-if="searchResult" class="res-box">
+        <div class="res-row">
+           <el-avatar :icon="UserFilled" />
+           <div style="margin-left:10px; font-weight:bold">{{ searchResult.company_name }}</div>
+        </div>
+        <template v-if="searchResult.relation_status === 'none'">
+           <el-input v-model="greetingText" type="textarea" style="margin:10px 0" />
+           <el-button type="primary" style="width:100%" @click="sendRequest">发送申请</el-button>
+        </template>
+        <div v-else class="status-tip">已经是合作伙伴或已申请</div>
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+.layout { display: flex; height: 100vh; background: #f5f7fa; }
+.sidebar { width: 300px; background: white; border-right: 1px solid #ddd; display: flex; flex-direction: column; }
+.header-btn { padding: 15px; border-bottom: 1px solid #eee; }
+.req-box { background: #fdf6ec; padding: 10px; }
+.sub-title { font-size: 12px; color: #e6a23c; margin-bottom: 5px; }
+.req-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; background: white; padding: 5px; border-radius: 4px; }
+.req-info .name { font-size: 13px; font-weight: bold; }
+.req-info .greet { font-size: 11px; color: #999; }
+.list-box { flex: 1; overflow-y: auto; }
+.contact-item { display: flex; padding: 15px; cursor: pointer; border-bottom: 1px solid #f5f5f5; }
+.contact-item:hover, .contact-item.active { background: #ecf5ff; }
+.c-detail { flex: 1; margin-left: 10px; overflow: hidden; }
+.c-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.c-name { font-weight: bold; font-size: 14px; }
+.c-time { font-size: 12px; color: #999; }
+.c-msg { font-size: 12px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.main-area { flex: 1; display: flex; flex-direction: column; background: #f0f2f5; }
+.top-bar { height: 60px; background: white; border-bottom: 1px solid #ddd; display: flex; align-items: center; padding: 0 20px; justify-content: space-between; }
+.t-name { font-size: 16px; font-weight: bold; }
+.t-id { font-size: 12px; color: #999; }
+.chat-content { flex: 1; padding: 20px; overflow-y: auto; }
+.msg-row { display: flex; margin-bottom: 15px; gap: 10px; }
+.msg-row.me { flex-direction: row-reverse; }
+.bubble { background: white; padding: 10px; border-radius: 5px; max-width: 70%; font-size: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+.msg-row.me .bubble { background: #95ec69; }
+
+.input-area { height: 160px; background: white; border-top: 1px solid #ddd; display: flex; flex-direction: column; position: relative; }
+.tools { padding: 5px 10px; background: #fafafa; border-bottom: 1px solid #eee; }
+textarea { flex: 1; border: none; padding: 10px; outline: none; resize: none; }
+.send-btn { position: absolute; bottom: 15px; right: 20px; }
+.empty { flex: 1; display: flex; align-items: center; justify-content: center; color: #999; }
+.res-box { margin-top: 15px; padding: 10px; background: #f9f9f9; }
+.res-row { display: flex; align-items: center; margin-bottom: 10px; }
+.status-tip { text-align: center; color: #999; font-size: 12px; }
+</style>
+==================== END: trustsign-frontend\src\views\SocialView.vue ====================
+
+
+==================== START: trustsign-frontend\src\views\VerifyView.vue ====================
+<script setup>
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { UploadFilled, CircleCheck, CircleClose, Loading } from '@element-plus/icons-vue'
+
+const router = useRouter()
+const verifyResult = ref(null)
+const isLoading = ref(false)
+
+const handleUpload = async (options) => {
+  const { file } = options
+  const formData = new FormData()
+  formData.append('file', file)
+
+  isLoading.value = true
+  verifyResult.value = null
+
+  // 模拟一个“正在连接节点”的延迟感，增加仪式感
+  setTimeout(async () => {
+    try {
+      const res = await fetch('/api/contracts/verify_file', {
+        method: 'POST',
+        body: formData
+      })
+      const data = await res.json()
+      verifyResult.value = data
+    } catch (e) {
+      verifyResult.value = { valid: false, message: '网络连接失败' }
+    } finally {
+      isLoading.value = false
+    }
+  }, 1500)
+}
+</script>
+
+<template>
+  <div class="verify-page">
+    <div class="nav-bar">
+      <div class="brand" @click="router.push('/')">TrustSign <span>Verifier</span></div>
+      <el-button class="login-btn" round @click="router.push('/')">登录系统</el-button>
+    </div>
+
+    <div class="center-box">
+      <h1 class="main-title">区块链电子合同验真</h1>
+      <p class="sub-title">独立第三方验证 · Ganache 私有链 · SHA-256 哈希比对</p>
+
+      <div class="upload-container">
+        <el-upload
+          class="upload-dragger"
+          drag
+          action=""
+          :http-request="handleUpload"
+          :show-file-list="false"
+        >
+          <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
+          <div class="el-upload__text">
+            将 PDF 合同拖拽至此，或 <em>点击上传</em>
+          </div>
+        </el-upload>
+      </div>
+
+      <div v-if="isLoading" class="loading-state">
+        <el-icon class="is-loading"><Loading /></el-icon>
+        <p>正在读取文件指纹并连接区块链节点...</p>
+      </div>
+
+      <div v-if="verifyResult" class="result-card" :class="verifyResult.valid ? 'success' : 'fail'">
+        <div class="icon-area">
+          <el-icon v-if="verifyResult.valid"><CircleCheck /></el-icon>
+          <el-icon v-else><CircleClose /></el-icon>
+        </div>
+        <div class="text-area">
+          <h3>{{ verifyResult.valid ? '验证通过：文件真实有效' : '验证失败：文件可能已被篡改' }}</h3>
+          <p>{{ verifyResult.message }}</p>
+
+          <div v-if="verifyResult.valid" class="meta-info">
+            <div class="meta-row"><span>合同标题:</span> {{ verifyResult.contract_title }}</div>
+            <div class="meta-row"><span>链上哈希:</span> <code class="hash">{{ verifyResult.tx_hash }}</code></div>
+            <div class="meta-row"><span>存证时间:</span> {{ verifyResult.block_time }}</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.verify-page {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+  color: white;
+  display: flex; flex-direction: column;
+}
+.nav-bar { padding: 20px 40px; display: flex; justify-content: space-between; align-items: center; }
+.brand { font-size: 24px; font-weight: bold; cursor: pointer; }
+.brand span { color: #409EFF; }
+.login-btn { background: transparent; color: white; border-color: rgba(255,255,255,0.3); }
+.login-btn:hover { background: white; color: #333; }
+
+.center-box { width: 100%; max-width: 700px; margin: 80px auto; text-align: center; }
+.main-title { font-size: 42px; margin-bottom: 10px; letter-spacing: 2px; }
+.sub-title { color: #aaa; margin-bottom: 50px; font-size: 16px; }
+
+.upload-dragger :deep(.el-upload-dragger) {
+  background: rgba(255,255,255,0.05);
+  border: 2px dashed #555;
+  border-radius: 12px;
+  height: 200px;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  transition: all 0.3s;
+}
+.upload-dragger :deep(.el-upload-dragger:hover) {
+  border-color: #409EFF;
+  background: rgba(64,158,255,0.1);
+}
+.upload-dragger :deep(.el-upload__text) { color: #ccc; margin-top: 10px; }
+
+.loading-state { margin-top: 30px; font-size: 18px; color: #409EFF; }
+.loading-state .el-icon { font-size: 30px; margin-bottom: 10px; }
+
+.result-card {
+  margin-top: 40px; background: white; color: #333;
+  padding: 30px; border-radius: 12px; text-align: left;
+  display: flex; gap: 20px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  animation: slideUp 0.5s ease-out;
+}
+@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.result-card.success { border-left: 6px solid #67C23A; }
+.result-card.fail { border-left: 6px solid #F56C6C; }
+
+.icon-area { font-size: 48px; display: flex; align-items: center; }
+.success .icon-area { color: #67C23A; }
+.fail .icon-area { color: #F56C6C; }
+
+.text-area h3 { margin: 0 0 10px 0; font-size: 20px; }
+.meta-info { background: #f5f7fa; padding: 15px; border-radius: 8px; margin-top: 15px; font-size: 13px; }
+.meta-row { margin-bottom: 6px; }
+.meta-row span { font-weight: bold; color: #606266; margin-right: 5px; }
+.hash { font-family: monospace; color: #409EFF; word-break: break-all; }
+</style>
+==================== END: trustsign-frontend\src\views\VerifyView.vue ====================
+
+
+==================== START: TrustSign_Refactored\config.py ====================
+import os
+
+
+class Config:
+    SECRET_KEY = os.environ.get('SECRET_KEY') or 'trustsign-secret-key-2026'
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    # 自动识别操作系统，解决 Ganache 地址差异 (Win/Mac)
+    GANACHE_URL = "http://127.0.0.1:7545"
+
+
+class DevelopmentConfig(Config):
+    DEBUG = True
+    # [ACTION REQUIRED] 请替换下方的 password 为你本地 MySQL 的真实密码
+    # 格式: mysql+pymysql://用户名:密码@地址:端口/数据库名
+    SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://root1:123456@127.0.0.1:3306/trustsign_db'
+
+
+class ProductionConfig(Config):
+    DEBUG = False
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL')
+
+
+config = {
+    'development': DevelopmentConfig,
+    'default': DevelopmentConfig
+}
+==================== END: TrustSign_Refactored\config.py ====================
+
+
+==================== START: TrustSign_Refactored\run.py ====================
+import sys
+import os
+
+# print debug info immediately to confirm script execution
+print(">>> [Step 1] run.py script has started execution...")
+
+# 确保项目根目录在 sys.path 中，解决模块找不到的问题
+current_path = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(current_path)
+print(f">>> [Step 2] Current working directory: {os.getcwd()}")
+print(f">>> [Step 3] Added to sys.path: {current_path}")
+
+try:
+    from app import create_app, db
+    print(">>> [Step 4] Successfully imported 'create_app' and 'db' from 'app' package.")
+except ImportError as e:
+    print(f">>> [ERROR] Failed to import app: {e}")
+    print(">>> [Hint] Make sure your 'app/__init__.py' exists and is correct.")
+    sys.exit(1)
+
+# 创建应用实例
+app = create_app('default')
+
+if __name__ == '__main__':
+    print(">>> [Step 5] Server is starting on http://127.0.0.1:5000 ...")
+    # debug=True 允许代码修改后自动重载，并显示详细错误页
+    app.run(host='127.0.0.1', port=5000, debug=True)
+==================== END: TrustSign_Refactored\run.py ====================
+
+
+==================== START: TrustSign_Refactored\app\models.py ====================
+import uuid
+from datetime import datetime
+import enum
+from . import db
+
+
+# --- 保持原有的枚举和 User 表不变 ---
+class ContractStatus(enum.Enum):
+    DRAFT = "draft"
+    PENDING = "pending"
+    SIGNED = "signed"
+    ON_CHAIN = "on_chain"
+    FULFILLED = "fulfilled"
+    TERMINATED = "terminated"
+    REVOKED = "revoked"
+
+
+class User(db.Model):
+    __tablename__ = 'users'
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(64), unique=True, index=True, nullable=False)
+    public_id = db.Column(db.String(32), unique=True, nullable=False)
+    password = db.Column(db.String(128), nullable=False)
+    wallet_address = db.Column(db.String(42), unique=True, nullable=False)
+    company_name = db.Column(db.String(128))
+    is_admin = db.Column(db.Boolean, default=False)
+
+    contracts_created = db.relationship('Contract', backref='owner', foreign_keys='Contract.user_id', lazy='dynamic')
+    contracts_received = db.relationship('Contract', backref='partner', foreign_keys='Contract.partner_id',
+                                         lazy='dynamic')
+
+
+# --- 社交模块表保持不变 ---
+class Friendship(db.Model):
+    __tablename__ = 'friendships'
+    id = db.Column(db.Integer, primary_key=True)
+    requester_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    receiver_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    status = db.Column(db.String(20), default='pending')
+    greeting = db.Column(db.String(256))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    requester = db.relationship('User', foreign_keys=[requester_id])
+    receiver = db.relationship('User', foreign_keys=[receiver_id])
+
+
+class DirectMessage(db.Model):
+    __tablename__ = 'direct_messages'
+    id = db.Column(db.Integer, primary_key=True)
+    content = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    sender_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    receiver_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+
+
+# --- 合同表保持不变 ---
+class Contract(db.Model):
+    __tablename__ = 'contracts'
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(128), nullable=False)
+    plain_content = db.Column(db.Text, nullable=False)
+    content_hash = db.Column(db.String(64))
+
+    party_a_sign = db.Column(db.Text)
+    party_a_sign_time = db.Column(db.DateTime)
+    party_b_sign = db.Column(db.Text)
+    party_b_sign_time = db.Column(db.DateTime)
+
+    pdf_path = db.Column(db.String(256))
+    tx_hash = db.Column(db.String(66))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    status = db.Column(db.Enum(ContractStatus), default=ContractStatus.DRAFT)
+
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    partner_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+
+    proof_file = db.Column(db.String(256))
+    termination_reason = db.Column(db.Text)
+
+    attachments = db.relationship('Attachment', backref='contract', lazy='dynamic')
+    messages = db.relationship('ContractMessage', backref='contract', lazy='dynamic')
+    # 🔥 新增关联：日志
+    logs = db.relationship('ActivityLog', backref='contract', lazy='dynamic')
+
+
+# --- 附件与消息表保持不变 ---
+class Attachment(db.Model):
+    __tablename__ = 'attachments'
+    id = db.Column(db.Integer, primary_key=True)
+    filename = db.Column(db.String(256), nullable=False)
+    filepath = db.Column(db.String(256), nullable=False)
+    file_size = db.Column(db.Integer)
+    upload_time = db.Column(db.DateTime, default=datetime.utcnow)
+    contract_id = db.Column(db.Integer, db.ForeignKey('contracts.id'))
+
+
+class ContractMessage(db.Model):
+    __tablename__ = 'contract_messages'
+    id = db.Column(db.Integer, primary_key=True)
+    content = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    sender_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    sender = db.relationship('User')
+    contract_id = db.Column(db.Integer, db.ForeignKey('contracts.id'))
+
+
+# 🔥🔥🔥 新增：操作审计日志表 🔥🔥🔥
+class ActivityLog(db.Model):
+    __tablename__ = 'activity_logs'
+    id = db.Column(db.Integer, primary_key=True)
+    contract_id = db.Column(db.Integer, db.ForeignKey('contracts.id'))
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    action = db.Column(db.String(64))  # 例如：创建、查看、签署、定稿
+    details = db.Column(db.String(256))  # 例如：修改了标题、上传了附件
+    ip_address = db.Column(db.String(64))  # 操作者IP
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    operator = db.relationship('User')
+==================== END: TrustSign_Refactored\app\models.py ====================
+
+
+==================== START: TrustSign_Refactored\app\__init__.py ====================
+from flask import Flask
+from flask_sqlalchemy import SQLAlchemy
+from flask_cors import CORS
+from config import config
+
+# 实例化数据库插件
+db = SQLAlchemy()
+
+
+def create_app(config_name='default'):
+    app = Flask(__name__)
+    app.config.from_object(config[config_name])
+
+    # 初始化数据库
+    db.init_app(app)
+
+    # 启用跨域支持 (允许 Vue 前端访问)
+    CORS(app, resources={r"/api/*": {"origins": "*"}})
+
+    # ----------------------------------------------------
+    # 注册蓝图 (Blueprints) - 这里是系统的路由总入口
+    # ----------------------------------------------------
+
+    # 1. 注册 Main 蓝图 (基础状态检查)
+    from .routes.main import main as main_blueprint
+    app.register_blueprint(main_blueprint, url_prefix='/api')
+
+    # 2. 注册 Auth 蓝图 (登录、注册、区块链绑定)
+    from .routes.auth import auth as auth_blueprint
+    app.register_blueprint(auth_blueprint, url_prefix='/api/auth')
+
+    # 3. 👇 新增：注册 Contracts 蓝图 (合同管理)
+    from .routes.contracts import contracts as contracts_blueprint
+    app.register_blueprint(contracts_blueprint, url_prefix='/api/contracts')
+
+    from .routes.social import social as social_blueprint
+    app.register_blueprint(social_blueprint, url_prefix='/api/social')
+
+    # ... 其他蓝图注册 ...
+    from .routes.admin import admin as admin_blueprint
+    app.register_blueprint(admin_blueprint, url_prefix='/api/admin')
+    # ----------------------------------------------------
+    # 数据库自动创建逻辑
+    # ----------------------------------------------------
+    with app.app_context():
+        # 必须在 create_all 之前导入模型，否则无法创建表
+        from . import models
+        db.create_all()
+        print(f">>> [System] Connected to MySQL: {app.config['SQLALCHEMY_DATABASE_URI']}")
+
+    return app
+==================== END: TrustSign_Refactored\app\__init__.py ====================
+
+
+==================== START: TrustSign_Refactored\app\routes\admin.py ====================
+from flask import Blueprint, jsonify, request
+from app.models import User, Contract, ContractStatus
+from app import db
+
+admin = Blueprint('admin', __name__)
+
+
+# 🛡️ 权限检查装饰器 (简易版)
+def check_admin(user_id):
+    user = User.query.get(user_id)
+    return user and user.is_admin
+
+
+@admin.route('/stats', methods=['POST'])
+def get_stats():
+    """获取全站数据统计"""
+    uid = request.get_json().get('user_id')
+    if not check_admin(uid):
+        return jsonify({"error": "权限不足"}), 403
+
+    total_users = User.query.count()
+    total_contracts = Contract.query.count()
+
+    # 统计各状态数量
+    status_counts = {
+        "signed": Contract.query.filter_by(status=ContractStatus.SIGNED).count(),
+        "on_chain": Contract.query.filter_by(status=ContractStatus.ON_CHAIN).count(),
+        "pending": Contract.query.filter_by(status=ContractStatus.PENDING).count(),
+        "terminated": Contract.query.filter_by(status=ContractStatus.TERMINATED).count(),
+    }
+
+    return jsonify({
+        "total_users": total_users,
+        "total_contracts": total_contracts,
+        "status_dist": status_counts
+    }), 200
+
+
+@admin.route('/users', methods=['POST'])
+def get_all_users():
+    """获取所有用户列表"""
+    uid = request.get_json().get('user_id')
+    if not check_admin(uid): return jsonify({"error": "权限不足"}), 403
+
+    users = User.query.all()
+    res = []
+    for u in users:
+        contract_count = u.contracts_created.count() + u.contracts_received.count()
+        res.append({
+            "id": u.id,
+            "username": u.username,
+            "company_name": u.company_name,
+            "public_id": u.public_id,
+            "contract_count": contract_count,
+            "is_admin": u.is_admin
+        })
+    return jsonify(res), 200
+
+
+@admin.route('/contracts', methods=['POST'])
+def get_all_contracts():
+    """获取所有合同 (审计用)"""
+    uid = request.get_json().get('user_id')
+    if not check_admin(uid): return jsonify({"error": "权限不足"}), 403
+
+    # 分页获取，这里简单起见取最近50条
+    contracts = Contract.query.order_by(Contract.created_at.desc()).limit(50).all()
+    res = []
+    for c in contracts:
+        res.append({
+            "id": c.id,
+            "title": c.title,
+            "owner": c.owner.username,
+            "partner": c.partner.username if c.partner else "未指定",
+            "status": c.status.value,
+            "created_at": c.created_at.strftime('%Y-%m-%d')
+        })
+    return jsonify(res), 200
+
+
+# 强制设为管理员 (方便测试用)
+@admin.route('/promote', methods=['POST'])
+def promote_user():
+    data = request.get_json()
+    secret = data.get('secret_key')  # 简单的后门密码
+    if secret != 'admin123':
+        return jsonify({"error": "密钥错误"}), 403
+
+    username = data.get('username')
+    u = User.query.filter_by(username=username).first()
+    if u:
+        u.is_admin = True
+        db.session.commit()
+        return jsonify({"message": f"用户 {username} 已升级为管理员"}), 200
+    return jsonify({"error": "用户不存在"}), 404
+==================== END: TrustSign_Refactored\app\routes\admin.py ====================
+
+
+==================== START: TrustSign_Refactored\app\routes\auth.py ====================
+import uuid
+from flask import Blueprint, request, jsonify
+from app import db
+from app.models import User
+from app.services.blockchain import get_blockchain_service
+
+auth = Blueprint('auth', __name__)
+
+# 辅助函数：生成短ID
+def generate_public_id():
+    # 生成类似 TS-1A2B3C 的ID
+    return f"TS-{uuid.uuid4().hex[:8].upper()}"
+
+@auth.route('/register', methods=['POST'])
+def register():
+    data = request.get_json()
+    username = data.get('username')
+    password = data.get('password')
+
+    if not username or not password:
+        return jsonify({"error": "账号和密码不能为空"}), 400
+
+    if User.query.filter_by(username=username).first():
+        return jsonify({"error": "该用户名已被注册"}), 400
+
+    # 尝试获取区块链账号
+    try:
+        service = get_blockchain_service()
+        free_address = service.get_next_free_account()
+    except Exception as e:
+        # 如果连不上链，暂时给个模拟地址，保证注册流程不卡死
+        free_address = f"0x{uuid.uuid4().hex}"
+
+    if not free_address:
+        return jsonify({"error": "系统名额已满或区块链未连接"}), 500
+
+    # ✨ 自动生成商户号
+    pid = generate_public_id()
+
+    new_user = User(
+        username=username,
+        password=password,
+        wallet_address=free_address,
+        public_id=pid,
+        company_name=f"{username}的企业",  # 默认企业名
+        is_admin=False # 默认注册为普通用户
+    )
+    db.session.add(new_user)
+    db.session.commit()
+
+    return jsonify({
+        "message": "注册成功",
+        "username": username,
+        "public_id": pid,
+        "bound_wallet": free_address,
+        "is_admin": new_user.is_admin, # 🔥 返回管理员标记
+        "user_id": new_user.id
+    }), 201
+
+@auth.route('/login', methods=['POST'])
+def login():
+    data = request.get_json()
+    username = data.get('username')
+    password = data.get('password')
+
+    user = User.query.filter_by(username=username).first()
+
+    if user and user.password == password:
+        return jsonify({
+            "message": "登录成功",
+            "user_id": user.id,
+            "username": user.username,
+            "public_id": user.public_id,
+            "company_name": user.company_name,
+            "wallet_address": user.wallet_address,
+            "is_admin": user.is_admin # 🔥 必须要有这一行，前端才能知道你是管理员
+        }), 200
+    else:
+        return jsonify({"error": "用户名或密码错误"}), 401
+
+# 🔍 精确搜索用户 (搜 public_id)
+@auth.route('/search_user', methods=['POST'])
+def search_user():
+    data = request.get_json()
+    query = data.get('query')
+
+    if not query:
+        return jsonify({"error": "请输入对方商户号"}), 400
+
+    # 仅允许通过 public_id 或 钱包地址 搜索
+    user = User.query.filter(
+        (User.public_id == query) | (User.wallet_address == query)
+    ).first()
+
+    if user:
+        return jsonify({
+            "id": user.id,
+            "username": user.username,
+            "public_id": user.public_id,
+            "company_name": user.company_name,
+            "wallet": user.wallet_address,
+            "is_found": True
+        }), 200
+    else:
+        return jsonify({"error": "未找到该商户", "is_found": False}), 404
+
+# 🟢 更新个人信息接口
+@auth.route('/update_profile', methods=['POST'])
+def update_profile():
+    data = request.get_json()
+    user_id = data.get('user_id')
+    company_name = data.get('company_name')
+
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({"error": "用户不存在"}), 404
+
+    user.company_name = company_name
+    db.session.commit()
+
+    return jsonify({"message": "信息更新成功", "company_name": company_name}), 200
+==================== END: TrustSign_Refactored\app\routes\auth.py ====================
+
+
+==================== START: TrustSign_Refactored\app\routes\contracts.py ====================
+import os
+import uuid
+import hashlib
+from datetime import datetime
+from flask import Blueprint, request, jsonify, current_app
+from app import db
+from app.models import Contract, User, ContractStatus, Attachment, DirectMessage, ActivityLog
+from app.utils.crypto import crypto_tool
+from app.utils.pdf import generate_pdf
+from app.services.blockchain import get_blockchain_service
+
+contracts = Blueprint('contracts', __name__)
+
+
+# --- 辅助函数 ---
+def calculate_hash(text):
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def calculate_file_hash(file_stream):
+    sha256_hash = hashlib.sha256()
+    for byte_block in iter(lambda: file_stream.read(4096), b""):
+        sha256_hash.update(byte_block)
+    file_stream.seek(0)
+    return sha256_hash.hexdigest()
+
+
+def send_system_notification(sender_id, receiver_id, content):
+    if not receiver_id: return
+    msg = DirectMessage(sender_id=sender_id, receiver_id=receiver_id, content=f"【系统通知】{content}")
+    db.session.add(msg)
+
+
+def log_activity(contract_id, user_id, action, details=""):
+    try:
+        ip = request.remote_addr
+        log = ActivityLog(
+            contract_id=contract_id, user_id=user_id, action=action, details=details, ip_address=ip
+        )
+        db.session.add(log)
+    except Exception as e:
+        print(f"Log Error: {e}")
+
+
+# 1. 获取详情
+@contracts.route('/<int:contract_id>', methods=['GET'])
+def get_contract(contract_id):
+    c = Contract.query.get_or_404(contract_id)
+    try:
+        decrypted = crypto_tool.decrypt(c.plain_content)
+    except:
+        decrypted = ""
+
+    files = [{"id": f.id, "name": f.filename, "url": f"/static/{f.filepath}"} for f in c.attachments]
+
+    logs = []
+    for l in c.logs.order_by(ActivityLog.created_at.desc()):
+        logs.append({
+            "action": l.action,
+            "operator": l.operator.username if l.operator else "系统",
+            "time": l.created_at.strftime("%m-%d %H:%M"),
+            "details": l.details
+        })
+
+    return jsonify({
+        "id": c.id,
+        "title": c.title,
+        "content": decrypted,
+        "status": c.status.value,
+        "user_id": c.user_id,
+        "partner_id": c.partner_id,
+        "party_a_signed": bool(c.party_a_sign),
+        "party_b_signed": bool(c.party_b_sign),
+        "pdf_url": f"/static/{c.pdf_path}" if c.pdf_path else None,
+        "tx_hash": c.tx_hash,
+        "proof_file": c.proof_file,
+        "termination_reason": c.termination_reason,
+        "files": files,
+        "logs": logs
+    })
+
+
+# 2. 列表
+@contracts.route('/list', methods=['POST'])
+def list_contracts():
+    data = request.get_json()
+    uid = data.get('user_id')
+    user = User.query.get(uid)
+    is_admin = user and user.is_admin
+
+    if is_admin:
+        contracts_list = Contract.query.order_by(Contract.created_at.desc()).all()
+    else:
+        contracts_list = Contract.query.filter((Contract.user_id == uid) | (Contract.partner_id == uid)).order_by(
+            Contract.created_at.desc()).all()
+
+    stats = {
+        "total": len(contracts_list),
+        "pending": sum(1 for c in contracts_list if c.status == ContractStatus.PENDING),
+        "signed": sum(1 for c in contracts_list if c.status == ContractStatus.SIGNED),
+        "active": sum(1 for c in contracts_list if c.status == ContractStatus.ON_CHAIN)
+    }
+
+    res = []
+    for c in contracts_list:
+        role = "管理员" if is_admin else ("甲方" if c.user_id == uid else "乙方")
+        res.append({
+            "id": c.id, "title": c.title, "status": c.status.value,
+            "role": role, "created_at": c.created_at.strftime("%Y-%m-%d %H:%M")
+        })
+    return jsonify({"contracts": res, "stats": stats})
+
+
+# 3. 创建
+@contracts.route('/create', methods=['POST'])
+def create_contract():
+    data = request.get_json()
+    encrypted = crypto_tool.encrypt(data.get('content'))
+    new_c = Contract(
+        title=data.get('title'),
+        plain_content=encrypted,
+        user_id=data.get('user_id'),
+        partner_id=data.get('partner_id'),
+        status=ContractStatus.DRAFT
+    )
+    db.session.add(new_c)
+    db.session.flush()
+    log_activity(new_c.id, data.get('user_id'), "创建合同", "初始化草稿")
+    if new_c.partner_id:
+        send_system_notification(new_c.user_id, new_c.partner_id, f"邀请您参与合同《{new_c.title}》的起草。")
+    db.session.commit()
+    return jsonify({"message": "创建成功", "contract_id": new_c.id}), 201
+
+
+# 4. 更新
+@contracts.route('/update', methods=['POST'])
+def update_contract():
+    data = request.get_json()
+    c = Contract.query.get_or_404(data.get('contract_id'))
+    if c.status != ContractStatus.DRAFT: return jsonify({"error": "不可修改"}), 400
+
+    updates = []
+    if data.get('title'):
+        c.title = data.get('title')
+        updates.append("修改标题")
+    if data.get('content'):
+        c.plain_content = crypto_tool.encrypt(data.get('content'))
+        updates.append("修改条款")
+    if data.get('partner_id') and data.get('partner_id') != c.partner_id:
+        c.partner_id = data.get('partner_id')
+        updates.append("变更签署人")
+
+    log_activity(c.id, data.get('user_id'), "更新草稿", ", ".join(updates))
+    db.session.commit()
+    return jsonify({"message": "更新成功"}), 200
+
+
+# 5. 定稿
+@contracts.route('/finalize', methods=['POST'])
+def finalize_contract():
+    data = request.get_json()
+    c = Contract.query.get_or_404(data.get('contract_id'))
+    if c.status != ContractStatus.DRAFT or not c.partner_id: return jsonify({"error": "无法定稿"}), 400
+    c.status = ContractStatus.PENDING
+    log_activity(c.id, c.user_id, "定稿锁定", "合同进入待签署状态")
+    send_system_notification(c.user_id, c.partner_id, f"合同《{c.title}》已定稿，请前往签署。")
+    db.session.commit()
+    return jsonify({"message": "已定稿"}), 200
+
+
+# 6. 签署 (核心修复)
+@contracts.route('/sign', methods=['POST'])
+def sign_contract():
+    try:
+        data = request.get_json()
+        c = Contract.query.get_or_404(data.get('contract_id'))
+        uid = data.get('user_id')
+        sign_img = data.get('signature')
+
+        if c.status != ContractStatus.PENDING: return jsonify({"error": "无法签署"}), 400
+
+        # 保存签名数据
+        role = "甲方" if uid == c.user_id else "乙方"
+        if uid == c.user_id:
+            c.party_a_sign = sign_img
+            c.party_a_sign_time = datetime.utcnow()
+        elif uid == c.partner_id:
+            c.party_b_sign = sign_img
+            c.party_b_sign_time = datetime.utcnow()
+        else:
+            return jsonify({"error": "您不是该合同的签署人"}), 403
+
+        log_activity(c.id, uid, "完成签署", f"{role}已提交电子签名")
+
+        # 双方签完 -> 生成 PDF
+        if c.party_a_sign and c.party_b_sign:
+            owner = User.query.get(c.user_id)
+            partner = User.query.get(c.partner_id)
+            content = crypto_tool.decrypt(c.plain_content)
+
+            pdf_bytes, pdf_hash = generate_pdf(content, c.title, c.party_a_sign, c.party_b_sign, owner.company_name,
+                                               partner.company_name)
+
+            if not pdf_bytes:
+                # 🔥 这里是关键修复：如果生成失败，回滚并报错
+                db.session.rollback()
+                return jsonify({"error": "PDF 生成失败，请检查字体配置或内容"}), 500
+
+            filename = f"contract_{c.id}_{uuid.uuid4().hex[:6]}.pdf"
+            path = os.path.join(current_app.root_path, 'static', 'contracts', filename)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'wb') as f:
+                f.write(pdf_bytes)
+
+            c.pdf_path = f"contracts/{filename}"
+            c.content_hash = pdf_hash
+            c.status = ContractStatus.SIGNED
+
+            log_activity(c.id, None, "系统生成", "双人签署完成，生成正式PDF")
+            send_system_notification(c.user_id, c.partner_id, f"合同《{c.title}》签署完成。")
+
+        db.session.commit()
+        return jsonify({"message": "签署成功"}), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"error": f"系统错误: {str(e)}"}), 500
+
+
+# 7. 上链
+@contracts.route('/upload_chain', methods=['POST'])
+def upload_chain():
+    data = request.get_json()
+    c = Contract.query.get_or_404(data.get('contract_id'))
+    if c.status != ContractStatus.SIGNED: return jsonify({"error": "状态不符"}), 400
+
+    try:
+        service = get_blockchain_service()
+        tx = service.store_evidence(c.content_hash) if c.content_hash else "0xMockHash"
+    except:
+        tx = "0x" + hashlib.sha256(datetime.utcnow().isoformat().encode()).hexdigest()
+
+    c.tx_hash = tx
+    c.status = ContractStatus.ON_CHAIN
+    log_activity(c.id, None, "区块链存证", f"TxHash: {tx[:10]}...")
+    db.session.commit()
+    return jsonify({"message": "上链成功", "tx_hash": c.tx_hash}), 200
+
+
+# 8. 删除/撤销
+@contracts.route('/delete', methods=['POST'])
+def delete_contract():
+    data = request.get_json()
+    c = Contract.query.get_or_404(data.get('contract_id'))
+    uid = data.get('user_id')
+
+    if c.status == ContractStatus.DRAFT:
+        db.session.delete(c)
+        msg = "草稿已删除"
+    elif c.status == ContractStatus.PENDING:
+        c.status = ContractStatus.REVOKED
+        log_activity(c.id, uid, "撤销合同", "发起方撤销了待签署合同")
+        msg = "合同已撤销"
+    else:
+        return jsonify({"error": "不可操作"}), 400
+
+    db.session.commit()
+    return jsonify({"message": msg}), 200
+
+
+# 9. 履行
+@contracts.route('/fulfill', methods=['POST'])
+def fulfill_contract():
+    if 'file' not in request.files: return jsonify({"error": "无文件"}), 400
+    file = request.files['file']
+    cid = request.form.get('contract_id')
+    c = Contract.query.get_or_404(cid)
+
+    fname = f"proof_{uuid.uuid4().hex[:6]}_{file.filename}"
+    path = os.path.join(current_app.root_path, 'static', 'uploads', fname)
+    file.save(path)
+    c.proof_file = f"uploads/{fname}"
+    c.status = ContractStatus.FULFILLED
+    log_activity(c.id, None, "履行完成", "已上传履行凭证")
+    db.session.commit()
+    return jsonify({"message": "已归档"}), 200
+
+
+# 10. 终止
+@contracts.route('/terminate', methods=['POST'])
+def terminate_contract():
+    data = request.get_json()
+    c = Contract.query.get_or_404(data.get('contract_id'))
+    c.status = ContractStatus.TERMINATED
+    c.termination_reason = data.get('reason')
+    log_activity(c.id, data.get('user_id'), "强制终止", f"原因: {data.get('reason')}")
+    db.session.commit()
+    return jsonify({"message": "终止成功"}), 200
+
+
+# 下载接口
+@contracts.route('/download/<int:contract_id>', methods=['GET'])
+def download_pdf(contract_id):
+    c = Contract.query.get_or_404(contract_id)
+    return jsonify({"url": f"/static/{c.pdf_path}"}) if c.pdf_path else (jsonify({"error": "未生成"}), 404)
+
+
+# 验证接口
+@contracts.route('/verify_file', methods=['POST'])
+def verify_file():
+    if 'file' not in request.files: return jsonify({"error": "无文件"}), 400
+    file = request.files['file']
+    h = calculate_file_hash(file)
+    c = Contract.query.filter_by(content_hash=h).first()
+    if not c: return jsonify({"valid": False}), 200
+    return jsonify({"valid": True, "contract_title": c.title, "tx_hash": c.tx_hash,
+                    "block_time": datetime.now().strftime("%Y-%m-%d")}), 200
+
+
+# 附件上传
+@contracts.route('/upload_attachment', methods=['POST'])
+def upload_attachment():
+    file = request.files['file']
+    cid = request.form.get('contract_id')
+    fname = f"{uuid.uuid4().hex[:6]}_{file.filename}"
+    path = os.path.join(current_app.root_path, 'static', 'uploads', fname)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    file.save(path)
+    att = Attachment(filename=file.filename, filepath=f"uploads/{fname}", contract_id=cid)
+    db.session.add(att)
+    log_activity(cid, None, "上传附件", f"文件: {file.filename}")
+    db.session.commit()
+    return jsonify({"message": "ok"}), 200
+==================== END: TrustSign_Refactored\app\routes\contracts.py ====================
+
+
+==================== START: TrustSign_Refactored\app\routes\main.py ====================
+from flask import Blueprint, jsonify
+from app.services.blockchain import get_blockchain_service
+
+main = Blueprint('main', __name__)
+
+
+@main.route('/')
+def index():
+    return jsonify({
+        "status": "online",
+        "message": "TrustSign API is running correctly."
+    })
+
+
+@main.route('/blockchain/status')
+def blockchain_status():
+    """
+    API: 获取当前区块链连接状态和账号列表
+    前端页面加载时，会调用这个接口来填充“选择账号”的下拉框
+    """
+    service = get_blockchain_service()
+
+    is_connected = service.get_connection_status()
+    accounts = service.get_accounts()
+
+    return jsonify({
+        "ganache_connected": is_connected,
+        "accounts": accounts
+    })
+==================== END: TrustSign_Refactored\app\routes\main.py ====================
+
+
+==================== START: TrustSign_Refactored\app\routes\social.py ====================
+from flask import Blueprint, request, jsonify
+from sqlalchemy import or_, and_
+from app import db
+# 确保不导入已删除的 Enum 类，直接用字符串
+from app.models import User, Friendship, DirectMessage
+
+social = Blueprint('social', __name__)
+
+
+# 1. 搜索商户 (核心功能：起草合同时用来找人)
+@social.route('/search', methods=['POST'])
+def search_user():
+    data = request.get_json()
+    query = data.get('query')  # 用户输入的 ID
+    current_user_id = data.get('user_id')
+
+    # 支持搜索 public_id 或 用户名
+    user = User.query.filter(
+        (User.public_id == query) | (User.username == query)
+    ).first()
+
+    if not user:
+        return jsonify({"error": "未找到该商户"}), 404
+    if user.id == current_user_id:
+        return jsonify({"error": "不能添加自己"}), 400
+
+    # 检查好友状态
+    relation = Friendship.query.filter(
+        or_(
+            and_(Friendship.requester_id == current_user_id, Friendship.receiver_id == user.id),
+            and_(Friendship.requester_id == user.id, Friendship.receiver_id == current_user_id)
+        )
+    ).first()
+
+    status = relation.status if relation else "none"
+
+    return jsonify({
+        "id": user.id,
+        "username": user.username,
+        "company_name": user.company_name or user.username,
+        "public_id": user.public_id,
+        "relation_status": status
+    }), 200
+
+
+# 2. 获取联系人列表
+@social.route('/contacts', methods=['POST'])
+def get_contacts():
+    user_id = request.get_json().get('user_id')
+
+    # 获取已通过的好友 (status='accepted')
+    friends_rel = Friendship.query.filter(
+        (Friendship.status == 'accepted') &
+        ((Friendship.requester_id == user_id) | (Friendship.receiver_id == user_id))
+    ).all()
+
+    contact_list = []
+    for rel in friends_rel:
+        friend = rel.receiver if rel.requester_id == user_id else rel.requester
+        # 找最后一条消息
+        last_msg = DirectMessage.query.filter(
+            or_(
+                and_(DirectMessage.sender_id == user_id, DirectMessage.receiver_id == friend.id),
+                and_(DirectMessage.sender_id == friend.id, DirectMessage.receiver_id == user_id)
+            )
+        ).order_by(DirectMessage.created_at.desc()).first()
+
+        contact_list.append({
+            "friend_id": friend.id,
+            "name": friend.company_name or friend.username,
+            "public_id": friend.public_id,
+            "last_msg": last_msg.content[:20] if last_msg else "已建立连接",
+            "last_time": last_msg.created_at.strftime('%H:%M') if last_msg else ""
+        })
+
+    # 获取待处理的申请 (status='pending')
+    pending_rel = Friendship.query.filter_by(receiver_id=user_id, status='pending').all()
+    new_requests = []
+    for rel in pending_rel:
+        new_requests.append({
+            "request_id": rel.id,
+            "requester_name": rel.requester.company_name or rel.requester.username,
+            "greeting": rel.greeting
+        })
+
+    return jsonify({"contacts": contact_list, "new_requests": new_requests}), 200
+
+
+# 3. 发送好友申请
+@social.route('/request/add', methods=['POST'])
+def send_request():
+    data = request.get_json()
+    exists = Friendship.query.filter_by(
+        requester_id=data.get('requester_id'),
+        receiver_id=data.get('receiver_id')
+    ).first()
+
+    if exists: return jsonify({"error": "已发送过申请"}), 400
+
+    new_fs = Friendship(
+        requester_id=data.get('requester_id'),
+        receiver_id=data.get('receiver_id'),
+        greeting=data.get('greeting'),
+        status='pending'  # 用字符串
+    )
+    db.session.add(new_fs)
+    db.session.commit()
+    return jsonify({"message": "申请已发送"}), 201
+
+
+# 4. 处理申请 (接受/拒绝)
+@social.route('/request/handle', methods=['POST'])
+def handle_request():
+    data = request.get_json()
+    rel = Friendship.query.get(data.get('request_id'))
+    if not rel: return jsonify({"error": "记录不存在"}), 404
+
+    if data.get('action') == 'accept':
+        rel.status = 'accepted'
+        # 自动发一条消息
+        db.session.add(
+            DirectMessage(content="我们已成为商业合作伙伴。", sender_id=rel.requester_id, receiver_id=rel.receiver_id))
+    else:
+        db.session.delete(rel)
+
+    db.session.commit()
+    return jsonify({"message": "操作成功"}), 200
+
+
+# 5. 聊天记录
+@social.route('/chat/history', methods=['POST'])
+def get_history():
+    data = request.get_json()
+    u1, u2 = data.get('user_id'), data.get('friend_id')
+    msgs = DirectMessage.query.filter(
+        or_(
+            and_(DirectMessage.sender_id == u1, DirectMessage.receiver_id == u2),
+            and_(DirectMessage.sender_id == u2, DirectMessage.receiver_id == u1)
+        )
+    ).order_by(DirectMessage.created_at).all()
+
+    return jsonify([{
+        "id": m.id,
+        "content": m.content,
+        "is_me": m.sender_id == u1
+    } for m in msgs]), 200
+
+
+# 6. 发送消息
+@social.route('/chat/send', methods=['POST'])
+def send_chat():
+    data = request.get_json()
+    db.session.add(DirectMessage(
+        sender_id=data.get('sender_id'),
+        receiver_id=data.get('receiver_id'),
+        content=data.get('content')
+    ))
+    db.session.commit()
+    return jsonify({"message": "sent"}), 201
+==================== END: TrustSign_Refactored\app\routes\social.py ====================
+
+
+==================== START: TrustSign_Refactored\app\routes\__init__.py ====================
+
+==================== END: TrustSign_Refactored\app\routes\__init__.py ====================
+
+
+==================== START: TrustSign_Refactored\app\services\blockchain.py ====================
+from web3 import Web3
+from flask import current_app
+from app.models import User
+
+
+class BlockchainService:
+    def __init__(self):
+        self.rpc_url = current_app.config['GANACHE_URL']
+        self.w3 = Web3(Web3.HTTPProvider(self.rpc_url))
+        # 默认使用 Ganache 的第一个账号作为“系统矿工费支付方” (在真实系统中应由用户自己支付)
+        # 为了演示流畅，我们这里偷个懒，统一由系统主账号代付 Gas
+        if self.w3.is_connected():
+            self.system_account = self.w3.eth.accounts[0]
+        else:
+            self.system_account = None
+
+    def get_connection_status(self):
+        return self.w3.is_connected()
+
+    def get_accounts(self):
+        """获取所有账号余额"""
+        if not self.w3.is_connected(): return []
+        data = []
+        for acc in self.w3.eth.accounts:
+            bal = self.w3.from_wei(self.w3.eth.get_balance(acc), 'ether')
+            data.append({"address": acc, "balance": float(bal)})
+        return data
+
+    def get_next_free_account(self):
+        """分配新钱包地址"""
+        if not self.w3.is_connected(): return None
+        used = [u.wallet_address for u in User.query.all()]
+        for acc in self.w3.eth.accounts:
+            if acc not in used: return acc
+        return None
+
+    def store_evidence(self, contract_hash):
+        """
+        🔥 核心：将合同哈希上链
+        原理：发起一笔 0 ETH 的交易，将 hash 写入 input data
+        """
+        if not self.w3.is_connected():
+            raise Exception("区块链未连接")
+
+        # 1. 准备交易数据 (将哈希转为 Hex 存入 Data 字段)
+        tx_data = self.w3.to_hex(text=contract_hash)
+
+        # 2. 构建交易
+        transaction = {
+            'from': self.system_account,
+            'to': self.system_account,  # 转给自己，只为存数据
+            'value': 0,
+            'data': tx_data,
+            'gas': 200000,
+            'gasPrice': self.w3.to_wei('20', 'gwei'),
+            'nonce': self.w3.eth.get_transaction_count(self.system_account)
+        }
+
+        # 3. 发送交易 (Ganache 默认解锁，不需要私钥签名)
+        tx_hash = self.w3.eth.send_transaction(transaction)
+
+        # 4. 等待交易确认 (挖矿)
+        receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
+
+        return receipt.transactionHash.hex()
+
+    def verify_evidence(self, tx_hash, target_hash):
+        """
+        🔍 核心：链上验真
+        读取交易里的 Input Data，和用户上传的文件的哈希对比
+        """
+        if not self.w3.is_connected(): return False, "区块链离线"
+
+        try:
+            # 获取交易详情
+            tx = self.w3.eth.get_transaction(tx_hash)
+            # 解析 Input Data (移除 0x 前缀并转回字符串)
+            input_data = tx['input']
+
+            # Web3.py 返回的 input 可能是 HexBytes 或 字符串
+            if hasattr(input_data, 'hex'):
+                input_data = input_data.hex()
+
+            # 解析存储的哈希
+            stored_hash = bytes.fromhex(input_data[2:]).decode('utf-8')
+
+            if stored_hash == target_hash:
+                return True, "✅ 验证通过：链上数据与文件指纹完全一致"
+            else:
+                return False, f"❌ 验证失败：链上指纹 ({stored_hash[:10]}...) 与文件 ({target_hash[:10]}...) 不符"
+        except Exception as e:
+            return False, f"查询出错: {str(e)}"
+
+
+def get_blockchain_service():
+    return BlockchainService()
+==================== END: TrustSign_Refactored\app\services\blockchain.py ====================
+
+
+==================== START: TrustSign_Refactored\app\services\utils.py ====================
+
+==================== END: TrustSign_Refactored\app\services\utils.py ====================
+
+
+==================== START: TrustSign_Refactored\app\services\__init__.py ====================
+
+==================== END: TrustSign_Refactored\app\services\__init__.py ====================
+
+
+==================== START: TrustSign_Refactored\app\templates\index.html ====================
+
+==================== END: TrustSign_Refactored\app\templates\index.html ====================
+
+
+==================== START: TrustSign_Refactored\app\utils\crypto.py ====================
+from cryptography.fernet import Fernet
+import os
+
+# 在真实生产环境中，这个 KEY 必须放在环境变量里，绝对不能硬编码！
+# 为了演示，我们暂时生成一个固定的 KEY。
+# 你可以用 Fernet.generate_key() 生成一个新的，然后填在这里。
+# 比如: b't7Lw7x3s5f8d9g0h1j2k3l4m5n6o7p8q9r0s1t2u3v4='
+SECRET_KEY = b'super-secret-key-that-must-be-32-bytes-long-base64='
+
+# 如果上面的 key 报错，请运行 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key())"
+# 然后把生成的 key 替换上去。这里为了方便通过，我写一段自动生成逻辑（仅限开发环境）
+
+class CryptoManager:
+    def __init__(self):
+        # 尝试从环境读取，如果没有就用默认开发Key
+        self.key = os.environ.get('DB_ENCRYPTION_KEY') or Fernet.generate_key()
+        self.cipher = Fernet(self.key)
+
+    def encrypt(self, text):
+        if not text:
+            return None
+        # 将字符串转 bytes -> 加密 -> 转回字符串存数据库
+        return self.cipher.encrypt(text.encode('utf-8')).decode('utf-8')
+
+    def decrypt(self, encrypted_text):
+        if not encrypted_text:
+            return None
+        try:
+            # 将字符串转 bytes -> 解密 -> 转回字符串
+            return self.cipher.decrypt(encrypted_text.encode('utf-8')).decode('utf-8')
+        except Exception:
+            return "[解密失败: 数据可能已被破坏]"
+
+# 单例模式
+crypto_tool = CryptoManager()
+==================== END: TrustSign_Refactored\app\utils\crypto.py ====================
+
+
+==================== START: TrustSign_Refactored\app\utils\pdf.py ====================
+import hashlib
+import os
+from xhtml2pdf import pisa
+from io import BytesIO
+from datetime import datetime
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+import logging
+
+# 配置日志
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# 🌍 注册中文字体 (防止中文乱码)
+FONT_NAME = "Helvetica"  # 默认英文保底
+try:
+    # 优先寻找项目自带字体 (建议你放一个 simhei.ttf 到 app/static/fonts/)
+    project_font = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', 'fonts', 'simhei.ttf')
+    # 其次寻找 Windows 系统字体
+    win_font = "C:\\Windows\\Fonts\\simhei.ttf"
+
+    font_path = None
+    if os.path.exists(project_font):
+        font_path = project_font
+    elif os.path.exists(win_font):
+        font_path = win_font
+
+    if font_path:
+        pdfmetrics.registerFont(TTFont('SimHei', font_path))
+        FONT_NAME = "SimHei"
+        logger.info(f"Loaded font from: {font_path}")
+    else:
+        logger.warning("No Chinese font found! PDF might show squares.")
+
+except Exception as e:
+    logger.error(f"Font loading failed: {e}")
+
+
+def generate_pdf(content, title, party_a_img, party_b_img, party_a_name, party_b_name):
+    """
+    生成带有双人电子签名的正式合同 PDF
+    """
+    try:
+        gen_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        # 构建 HTML
+        html_template = f"""
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <style>
+                @page {{ size: A4; margin: 2.5cm; }}
+                body {{ 
+                    font-family: '{FONT_NAME}', sans-serif; 
+                    line-height: 1.6; 
+                    color: #333; 
+                }}
+                .header {{ text-align: center; border-bottom: 2px solid #333; padding-bottom: 15px; margin-bottom: 30px; }}
+                .title {{ font-size: 26px; font-weight: bold; margin-top: 10px; }}
+                .content {{ min-height: 500px; text-align: justify; font-size: 14px; }}
+                .sign-table {{ width: 100%; border: none; margin-top: 50px; }}
+                .sign-cell {{ width: 50%; vertical-align: top; padding: 10px; }}
+                .sign-img {{ width: 140px; height: 80px; object-fit: contain; border-bottom: 1px solid #eee; }}
+                .footer {{ position: fixed; bottom: 0; left: 0; right: 0; text-align: center; font-size: 9px; color: #aaa; border-top: 1px solid #eee; padding-top: 10px; }}
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <div class="title">{title}</div>
+                <div>TrustSign 区块链可信合约</div>
+            </div>
+
+            <div class="content">
+                {content}
+            </div>
+
+            <table class="sign-table">
+                <tr>
+                    <td class="sign-cell">
+                        <div><b>甲方签署：{party_a_name}</b></div>
+                        <div>
+                            {f'<img src="{party_a_img}" class="sign-img" />' if party_a_img else '待签署'}
+                        </div>
+                        <div style="font-size:10px; color:#999">时间: {gen_time}</div>
+                    </td>
+                    <td class="sign-cell" style="text-align: right;">
+                        <div><b>乙方签署：{party_b_name}</b></div>
+                        <div>
+                            {f'<img src="{party_b_img}" class="sign-img" />' if party_b_img else '待签署'}
+                        </div>
+                        <div style="font-size:10px; color:#999">时间: {gen_time}</div>
+                    </td>
+                </tr>
+            </table>
+
+            <div class="footer">
+                <p>Document ID: {hashlib.md5(title.encode()).hexdigest().upper()}</p>
+            </div>
+        </body>
+        </html>
+        """
+
+        pdf_buffer = BytesIO()
+        pisa_status = pisa.CreatePDF(html_template, dest=pdf_buffer, encoding='utf-8')
+
+        if pisa_status.err:
+            logger.error(f"PDF generation error: {pisa_status.err}")
+            return None, None
+
+        pdf_bytes = pdf_buffer.getvalue()
+        pdf_hash = hashlib.sha256(pdf_bytes).hexdigest()
+        return pdf_bytes, pdf_hash
+
+    except Exception as e:
+        logger.error(f"PDF Create Exception: {e}")
+        # 返回空而不是崩溃，让上层处理
+        return None, None
+==================== END: TrustSign_Refactored\app\utils\pdf.py ====================
+
+
+==================== START: TrustSign_Refactored\app\utils\__init__.py ====================
+
+==================== END: TrustSign_Refactored\app\utils\__init__.py ====================
+
+
+==================== START: TrustSign_Refactored\tests\conftest.py ====================
+
+==================== END: TrustSign_Refactored\tests\conftest.py ====================
+
+
+==================== START: TrustSign_Refactored\tests\__init__.py ====================
+
+==================== END: TrustSign_Refactored\tests\__init__.py ====================

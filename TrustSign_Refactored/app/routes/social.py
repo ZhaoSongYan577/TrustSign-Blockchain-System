@@ -1,25 +1,30 @@
 from flask import Blueprint, request, jsonify
 from sqlalchemy import or_, and_
 from app import db
-from app.models import User, Friendship, FriendshipStatus, DirectMessage
+# 确保不导入已删除的 Enum 类，直接用字符串
+from app.models import User, Friendship, DirectMessage
 
 social = Blueprint('social', __name__)
 
 
-# 1. 搜索商户 (用于添加伙伴)
+# 1. 搜索商户 (核心功能：起草合同时用来找人)
 @social.route('/search', methods=['POST'])
 def search_user():
     data = request.get_json()
-    query = data.get('query')
+    query = data.get('query')  # 用户输入的 ID
     current_user_id = data.get('user_id')
 
-    user = User.query.filter_by(public_id=query).first()
+    # 支持搜索 public_id 或 用户名
+    user = User.query.filter(
+        (User.public_id == query) | (User.username == query)
+    ).first()
+
     if not user:
-        return jsonify({"error": "未找到该商户ID"}), 404
+        return jsonify({"error": "未找到该商户"}), 404
     if user.id == current_user_id:
         return jsonify({"error": "不能添加自己"}), 400
 
-    # 检查是否已经是好友
+    # 检查好友状态
     relation = Friendship.query.filter(
         or_(
             and_(Friendship.requester_id == current_user_id, Friendship.receiver_id == user.id),
@@ -27,7 +32,7 @@ def search_user():
         )
     ).first()
 
-    status = relation.status.value if relation else "none"
+    status = relation.status if relation else "none"
 
     return jsonify({
         "id": user.id,
@@ -38,37 +43,14 @@ def search_user():
     }), 200
 
 
-# 2. 发送合作申请
-@social.route('/request/add', methods=['POST'])
-def send_request():
-    data = request.get_json()
-    # 检查是否重复
-    exists = Friendship.query.filter_by(
-        requester_id=data.get('requester_id'),
-        receiver_id=data.get('receiver_id')
-    ).first()
-
-    if exists: return jsonify({"error": "已发送过申请"}), 400
-
-    new_fs = Friendship(
-        requester_id=data.get('requester_id'),
-        receiver_id=data.get('receiver_id'),
-        greeting=data.get('greeting'),
-        status=FriendshipStatus.PENDING
-    )
-    db.session.add(new_fs)
-    db.session.commit()
-    return jsonify({"message": "申请已发送"}), 201
-
-
-# 3. 获取联系人列表 (含最新消息)
+# 2. 获取联系人列表
 @social.route('/contacts', methods=['POST'])
 def get_contacts():
     user_id = request.get_json().get('user_id')
 
-    # 获取已通过的好友
+    # 获取已通过的好友 (status='accepted')
     friends_rel = Friendship.query.filter(
-        (Friendship.status == FriendshipStatus.ACCEPTED) &
+        (Friendship.status == 'accepted') &
         ((Friendship.requester_id == user_id) | (Friendship.receiver_id == user_id))
     ).all()
 
@@ -91,8 +73,8 @@ def get_contacts():
             "last_time": last_msg.created_at.strftime('%H:%M') if last_msg else ""
         })
 
-    # 获取待处理的申请
-    pending_rel = Friendship.query.filter_by(receiver_id=user_id, status=FriendshipStatus.PENDING).all()
+    # 获取待处理的申请 (status='pending')
+    pending_rel = Friendship.query.filter_by(receiver_id=user_id, status='pending').all()
     new_requests = []
     for rel in pending_rel:
         new_requests.append({
@@ -104,36 +86,48 @@ def get_contacts():
     return jsonify({"contacts": contact_list, "new_requests": new_requests}), 200
 
 
-# 4. 处理申请
+# 3. 发送好友申请
+@social.route('/request/add', methods=['POST'])
+def send_request():
+    data = request.get_json()
+    exists = Friendship.query.filter_by(
+        requester_id=data.get('requester_id'),
+        receiver_id=data.get('receiver_id')
+    ).first()
+
+    if exists: return jsonify({"error": "已发送过申请"}), 400
+
+    new_fs = Friendship(
+        requester_id=data.get('requester_id'),
+        receiver_id=data.get('receiver_id'),
+        greeting=data.get('greeting'),
+        status='pending'  # 用字符串
+    )
+    db.session.add(new_fs)
+    db.session.commit()
+    return jsonify({"message": "申请已发送"}), 201
+
+
+# 4. 处理申请 (接受/拒绝)
 @social.route('/request/handle', methods=['POST'])
 def handle_request():
     data = request.get_json()
     rel = Friendship.query.get(data.get('request_id'))
+    if not rel: return jsonify({"error": "记录不存在"}), 404
+
     if data.get('action') == 'accept':
-        rel.status = FriendshipStatus.ACCEPTED
-        # 系统自动发一条消息打通会话
+        rel.status = 'accepted'
+        # 自动发一条消息
         db.session.add(
-            DirectMessage(content="您好，我们已建立业务连接。", sender_id=rel.requester_id, receiver_id=rel.receiver_id))
+            DirectMessage(content="我们已成为商业合作伙伴。", sender_id=rel.requester_id, receiver_id=rel.receiver_id))
     else:
         db.session.delete(rel)
+
     db.session.commit()
     return jsonify({"message": "操作成功"}), 200
 
 
-# 5. 聊天：发送
-@social.route('/chat/send', methods=['POST'])
-def send_chat():
-    data = request.get_json()
-    db.session.add(DirectMessage(
-        sender_id=data.get('sender_id'),
-        receiver_id=data.get('receiver_id'),
-        content=data.get('content')
-    ))
-    db.session.commit()
-    return jsonify({"message": "sent"}), 201
-
-
-# 6. 聊天：历史
+# 5. 聊天记录
 @social.route('/chat/history', methods=['POST'])
 def get_history():
     data = request.get_json()
@@ -150,3 +144,16 @@ def get_history():
         "content": m.content,
         "is_me": m.sender_id == u1
     } for m in msgs]), 200
+
+
+# 6. 发送消息
+@social.route('/chat/send', methods=['POST'])
+def send_chat():
+    data = request.get_json()
+    db.session.add(DirectMessage(
+        sender_id=data.get('sender_id'),
+        receiver_id=data.get('receiver_id'),
+        content=data.get('content')
+    ))
+    db.session.commit()
+    return jsonify({"message": "sent"}), 201
