@@ -1,0 +1,40 @@
+{
+  "name": "trustsign-backend",
+  "version": "1.0.0",
+  "description": "TrustSign 后端服务：基于防篡改机制的前后端分离电子合同系统",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js"
+  },
+  "keywords": [
+    "TrustSign",
+    "Express",
+    "Electronic Contract",
+    "AES-256-GCM",
+    "RSA",
+    "SHA-256"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "ethers": "^6.16.0",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "mysql2": "^3.20.0",
+    "pdfkit": "^0.18.0",
+    "sequelize": "^6.37.8"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
